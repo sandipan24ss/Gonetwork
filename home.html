@@ -650,6 +650,15 @@ onAuthStateChanged(auth,current=>{
 });
 
 /* ---------- FEED ---------- */
+// post.html has detailed categories (e.g. "Cars & Car Accessories"); the chips are broader groups
+function categoryGroup(category){
+ const c=String(category||"").toLowerCase();
+ if(c.includes("electronic")||c.includes("mobile")||c.includes("computer")||c.includes("appliance"))return "Electronics";
+ if(c.includes("car"))return "Cars";
+ if(c.includes("furniture"))return "Furniture";
+ return "Other";
+}
+
 function renderFeed(){
  const feed=document.getElementById("feed");
  const query=document.getElementById("searchInput").value.trim().toLowerCase();
@@ -675,7 +684,7 @@ function renderFeed(){
  if(activeCategory==="Buyer"||activeCategory==="Dealer"){
   list=list.filter(post=>post.type===activeCategory);
  }else if(activeCategory!=="All"){
-  list=list.filter(post=>String(post.category||"").toLowerCase()===activeCategory.toLowerCase());
+  list=list.filter(post=>categoryGroup(post.category)===activeCategory);
  }
 
  if(query){
