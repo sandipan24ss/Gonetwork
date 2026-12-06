@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Collective Buying Network — Buy Smarter Together</title>
+<title>gonetwork — Buy Smarter Together</title>
 <meta name="description" content="Find people who want to buy the same thing, buy as one group, and ask for a better price.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
     --lime:#b9dcff; --coral:#1763e6; --ink:#0b1f45; --muted:#42567a;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html{background:#000}
+  html{background:#000;scroll-behavior:smooth}
   body{font-family:Inter,system-ui,sans-serif;color:var(--ink);line-height:1.65;overflow-x:hidden}
   h1,h2{font-family:Fraunces,Georgia,serif;font-weight:800;line-height:1.05;letter-spacing:-.01em}
   a{color:inherit}
@@ -23,7 +23,7 @@
   #space{position:fixed;top:0;left:0;width:100%;height:100vh;height:100lvh;z-index:-1;display:block;background:#000}
 
   /* ---------- HERO ---------- */
-  .hero{position:relative;min-height:100vh;color:#fff;display:flex;flex-direction:column;overflow:hidden}
+  .hero{position:relative;min-height:84vh;color:#fff;display:flex;flex-direction:column;overflow:hidden}
   .hero::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 30% 55%,rgba(6,30,86,.8) 0%,rgba(6,30,86,.5) 45%,rgba(6,30,86,0) 80%);pointer-events:none}
   nav,.hero-body{position:relative;z-index:2;text-shadow:0 1px 14px rgba(4,20,60,.55)}
   .hero > .wrap{width:100%}
@@ -35,7 +35,7 @@
   @keyframes hop{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
   .nav-link{text-decoration:none;font-weight:500;font-size:15px;color:var(--lime)}
 
-  .hero-body{flex:1;display:flex;flex-direction:column;justify-content:center;padding-top:40px;padding-bottom:90px}
+  .hero-body{flex:1;display:flex;flex-direction:column;justify-content:center;padding-top:30px;padding-bottom:110px}
   .kicker{color:var(--dim);font-size:15px;margin-bottom:22px;letter-spacing:.02em}
   .hero h1{font-size:clamp(44px,8vw,104px);max-width:900px}
   .rot{display:inline-block;position:relative;height:1.08em;overflow:hidden;vertical-align:bottom;color:var(--lime);font-style:italic;font-weight:500}
@@ -65,7 +65,7 @@
   .btn-line:hover::after{transform:scaleX(.3)}
 
   /* ---------- SECTIONS ---------- */
-  section{padding:110px 0;overflow-x:clip}
+  section{padding:64px 0;overflow-x:clip}
   .light{background:rgba(245,249,255,.84)}
   .label{font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--coral);margin-bottom:18px}
   h2{font-size:clamp(34px,5vw,60px);margin-bottom:28px;max-width:820px}
@@ -74,13 +74,7 @@
   .body strong{color:var(--ink);font-weight:600}
 
   /* The idea: split statement */
-  .split{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
-  .merge{position:relative;height:340px}
-  .merge svg{width:100%;height:100%;overflow:visible}
-  .merge .p{fill:var(--ink)}
-  .merge .core{fill:var(--coral)}
-  .merge text{font-family:Inter,sans-serif;font-size:13px;fill:var(--muted);font-weight:500}
-
+  .split{display:block}
   /* How it works: timeline */
   .timeline{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:64px}
   .timeline::before{content:"";position:absolute;left:0;right:0;top:9px;height:2px;background:repeating-linear-gradient(90deg,var(--ink) 0 8px,transparent 8px 16px);opacity:.25}
@@ -169,10 +163,9 @@
 
   @media (max-width:900px){
     .split,.orbit-wrap{grid-template-columns:1fr;gap:40px}
-    .merge{height:280px}
     .timeline{grid-template-columns:1fr 1fr;row-gap:44px}
     .timeline::before,.timeline::after{display:none}
-    section{padding:80px 0}
+    section{padding:56px 0}
   }
   @media (max-width:520px){
     .timeline{grid-template-columns:1fr}
@@ -196,6 +189,11 @@
   .light,.dark,.closing,footer{background:transparent}
   .light{--cream:#000}
 
+  .scroll-hint{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--dim);font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+  .scroll-hint svg{width:22px;height:22px;animation:nudge 1.6s ease-in-out infinite}
+  @keyframes nudge{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(7px);opacity:1}}
+  .scroll-hint:hover{color:#fff}
+
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none!important;transition:none!important}
   }
@@ -208,7 +206,7 @@
 <header class="hero">
   <div class="wrap">
     <nav>
-      <a href="#" class="logo"><i><b></b><b></b><b></b></i>Collective Buying Network</a>
+      <a href="#" class="logo"><i><b></b><b></b><b></b></i>gonetwork</a>
       <a href="loginsignup.html" class="nav-link">Log in →</a>
     </nav>
   </div>
@@ -224,20 +222,18 @@
       <a href="loginsignup.html" class="btn btn-line">Login / Sign up</a>
     </div>
   </div>
+  <a href="#idea" class="scroll-hint" aria-label="Scroll down">Scroll
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+  </a>
 </header>
 
-<section class="light">
+<section class="light" id="idea">
   <div class="wrap split">
     <div>
       <p class="label">The idea</p>
       <h2>Buy more together. Pay less each.</h2>
       <p class="body">Sellers often give a lower price when someone buys a lot. One person or one small shop usually can't buy that much.</p>
       <p class="body">We help you find others who need the same thing. <strong>You join them and buy as one big customer,</strong> so you can ask for a better deal.</p>
-    </div>
-    <div class="merge" aria-hidden="true">
-      <svg viewBox="0 0 400 340" id="mergeSvg">
-        <text x="200" y="330" text-anchor="middle" id="mergeLabel">Many buyers</text>
-      </svg>
     </div>
   </div>
 </section>
@@ -308,7 +304,7 @@
     <p class="motto"><b>Connect</b> buyers · <b>Combine</b> demand · <b>Negotiate</b> better prices</p>
   </div>
 </div>
-<footer>© 2026 Collective Buying Network</footer>
+<footer>© 2026 gonetwork</footer>
 
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Login or sign up" aria-hidden="true">
@@ -371,39 +367,6 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!reduce) (function loop(){ draw(); requestAnimationFrame(loop); })();
 })();
 
-/* IDEA: scattered dots merge into one big dot, loop */
-(function(){
-  const svg = document.getElementById('mergeSvg'), label = document.getElementById('mergeLabel');
-  const NS = 'http://www.w3.org/2000/svg', cx = 200, cy = 150, n = 18, dots = [];
-  for (let i = 0; i < n; i++){
-    const c = document.createElementNS(NS,'circle');
-    const a = Math.random()*Math.PI*2, r = 60 + Math.random()*90;
-    c.dataset.x = cx + Math.cos(a)*r*1.25; c.dataset.y = cy + Math.sin(a)*r*.8;
-    c.setAttribute('r', 7); c.setAttribute('class','p');
-    svg.insertBefore(c, label); dots.push(c);
-  }
-  const core = document.createElementNS(NS,'circle');
-  core.setAttribute('cx',cx); core.setAttribute('cy',cy); core.setAttribute('class','core');
-  svg.insertBefore(core, label);
-  const ease = k => k<.5 ? 4*k*k*k : 1-Math.pow(-2*k+2,3)/2;
-  let start = performance.now();
-  function tick(now){
-    const cyc = ((now - start) / 6000) % 1;
-    let m = cyc < .3 ? 0 : cyc < .5 ? ease((cyc-.3)/.2) : cyc < .8 ? 1 : 1 - ease((cyc-.8)/.2);
-    dots.forEach((d,i) => {
-      const k = Math.min(1, Math.max(0, m*1.3 - i*.016));
-      d.setAttribute('cx', +d.dataset.x + (cx - d.dataset.x)*k);
-      d.setAttribute('cy', +d.dataset.y + (cy - d.dataset.y)*k);
-      d.style.opacity = 1 - k;
-    });
-    core.setAttribute('r', 8 + m*44);
-    core.style.opacity = m;
-    label.textContent = m > .5 ? 'One buying group' : 'Many separate buyers';
-    if (!reduce) requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
-})();
-
 /* Login / Sign up opens loginsignup.html in a half-screen sheet from the bottom */
 (function(){
   const sheet = document.getElementById('sheet'), auth = document.getElementById('auth');
@@ -456,4 +419,3 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 </script>
 </body>
 </html>
-
