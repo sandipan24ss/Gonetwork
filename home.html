@@ -204,38 +204,6 @@ button{cursor:pointer}
 .profile-option span:last-child{font-size:21px;color:#9aa7a8}
 .dealer-link{color:#0789a5!important}
 
-/* MESSAGES */
-.message-list{display:flex;flex-direction:column;gap:10px}
-.message-item{
-  display:flex;align-items:center;gap:13px;padding:16px;
-  background:#fff;border:1px solid #e7efee;border-radius:15px;cursor:pointer
-}
-.message-item:hover{background:#f8fcfb}
-.message-details{flex:1;min-width:0}
-.message-details strong{display:block;font-size:14px;margin-bottom:5px}
-.message-details p{
-  font-size:12px;color:#9ba8a9;white-space:nowrap;
-  overflow:hidden;text-overflow:ellipsis
-}
-.message-arrow{font-size:21px;color:#8da1a2}
-.chat-box{background:#fff;border:1px solid #e7efee;border-radius:15px;overflow:hidden}
-.chat-header{padding:17px;border-bottom:1px solid #e7efee;font-size:14px;font-weight:800}
-.chat-messages{
-  height:320px;overflow-y:auto;padding:16px;
-  display:flex;flex-direction:column;gap:11px
-}
-.chat-bubble{
-  max-width:80%;padding:12px 15px;border-radius:14px;
-  font-size:13px;line-height:1.6;background:#edf6f5;
-  color:#34494d;align-self:flex-start;overflow-wrap:anywhere
-}
-.chat-bubble.mine{background:#0789a5;color:#fff;align-self:flex-end}
-.chat-compose{display:flex;gap:9px;padding:12px;border-top:1px solid #e7efee}
-.chat-compose input{
-  flex:1;min-width:0;border:1px solid #e3eceb;border-radius:10px;
-  padding:12px;font-size:13px;background:#f7fbfa;color:#193238
-}
-
 /* NAVIGATION */
 .bottom-nav{
   position:fixed;z-index:50;bottom:0;left:0;width:100%;
@@ -252,6 +220,7 @@ button{cursor:pointer}
 .nav-icon{font-size:23px;line-height:1}
 .nav-btn.active{color:#087f9e}
 .create-nav{color:#0789a5}
+.badge{position:absolute;top:-5px;right:-11px;min-width:17px;height:17px;border-radius:9px;background:#e5484d;color:#fff;font-size:10px;line-height:17px;font-weight:800;padding:0 4px;display:none;text-align:center}
 .create-circle{
   width:43px;height:43px;display:grid;place-items:center;
   border-radius:15px;background:linear-gradient(135deg,#18a8b8,#087d9c);
@@ -375,17 +344,6 @@ button:disabled{opacity:.6;cursor:wait}
   <div class="feed" id="feed"></div>
 </section>
 
-<section class="page" id="messagesPage">
-  <div class="section-heading">
-    <h2>Messages</h2>
-    <p>Your conversations</p>
-  </div>
-  <div class="message-area">
-    <div id="messageList" class="message-list"></div>
-    <div id="chatView" style="display:none"></div>
-  </div>
-</section>
-
 <section class="page" id="profilePage">
   <div class="section-heading">
     <h2>Profile</h2>
@@ -445,8 +403,8 @@ button:disabled{opacity:.6;cursor:wait}
   <button class="nav-btn create-nav" onclick="openPostPage()">
     <span class="create-circle">+</span><span>Create Post</span>
   </button>
-  <button class="nav-btn" id="navMessages" onclick="showPage('messages')">
-    <span class="nav-icon">▤</span><span>Messages</span>
+  <button class="nav-btn" id="navMessages" onclick="openMessages()">
+    <span class="nav-icon" style="position:relative">▤<b class="badge" id="msgBadge"></b></span><span>Messages</span>
   </button>
   <button class="nav-btn" id="navProfile" onclick="showPage('profile')">
     <span class="nav-icon">◎</span><span>Profile</span>
@@ -530,26 +488,14 @@ const auth = getAuth(app);
 const db = getDatabase(app);
 
 /* ---------- STATE ---------- */
-const MSG_KEY = "gonetwork_messages_v1";   // chats stay on this device for now
 let posts = [];            // latest posts from Firebase
 let postsLoaded = false;
 let postsError = "";
 let user = null;           // Firebase user, or null for guests
 let profile = {};          // /users/{uid}
-let messages = loadMessages();
-let activeChatId = null;
+let myChats = {};          // my inbox (userChats/{uid}): Chats count + unread badge
 let showingMyPosts = false;
 let activeCategory = "All";
-
-function loadMessages(){
- try{
-  const saved = JSON.parse(localStorage.getItem(MSG_KEY) || "[]");
-  return Array.isArray(saved) ? saved : [];
- }catch(e){ return []; }
-}
-function saveMessages(){
- try{ localStorage.setItem(MSG_KEY, JSON.stringify(messages)); }catch(e){}
-}
 
 /* ---------- HELPERS ---------- */
 function escapeHTML(value){
@@ -632,11 +578,20 @@ onValue(
 
 /* ---------- FIREBASE: LOGIN STATE + PROFILE ---------- */
 let stopProfileListener=null;
+let stopChatsListener=null;
 onAuthStateChanged(auth,current=>{
  user=current;
  profile={};
  if(stopProfileListener){stopProfileListener();stopProfileListener=null;}
+ if(stopChatsListener){stopChatsListener();stopChatsListener=null;}
+ myChats={};
+ renderBadge();
  if(current){
+  stopChatsListener=onValue(ref(db,"userChats/"+current.uid),snapshot=>{
+   myChats=snapshot.val()||{};
+   renderBadge();
+   renderProfile();
+  },error=>console.error(error));
   stopProfileListener=onValue(ref(db,"users/"+current.uid),snapshot=>{
    profile=snapshot.val()||{};
    renderProfile();
@@ -817,106 +772,23 @@ async function deletePost(id){
  }
 }
 
-/* ---------- MESSAGES (kept on this device for now) ---------- */
-function getConversation(postId){
- let conversation=messages.find(item=>item.postId===postId);
- if(!conversation){
-  const post=posts.find(item=>item.id===postId);
-  if(!post)return null;
-  conversation={
-   id:Date.now(),postId,name:post.author||"GoNetwork user",
-   product:post.product,messages:[]
-  };
-  messages.push(conversation);
-  saveMessages();
- }
- return conversation;
-}
+/* ---------- MESSAGES (own page: messages.html) ---------- */
+function openMessages(){window.location.href="messages.html"}
 
 function startConversation(postId){
  if(!user){openAuth("Log in to message this person.");return;}
- const conversation=getConversation(postId);
- if(!conversation)return;
- activeChatId=conversation.id;
- showPage("messages");
- renderChat();
+ const post=posts.find(item=>item.id===postId);
+ if(!post)return;
+ if(isOwn(post)){toast("This is your own post.");return;}
+ if(!post.uid){toast("This older post can't receive messages.");return;}
+ window.location.href="messages.html?to="+encodeURIComponent(post.uid)+"&post="+encodeURIComponent(post.id);
 }
 
-function renderMessages(){
- const list=document.getElementById("messageList");
- document.getElementById("chatView").style.display="none";
- list.style.display="flex";
-
- if(!messages.length){
-  list.innerHTML=`
-   <div class="empty-state">
-    <h3>No conversations yet</h3>
-    <p>Message a buyer or dealer to start a conversation.</p>
-   </div>`;
-  return;
- }
-
- list.innerHTML=messages.map(conversation=>{
-  const last=conversation.messages[conversation.messages.length-1];
-  return `
-   <div class="message-item" onclick="openChat(${Number(conversation.id)})">
-    <div class="author-avatar">${escapeHTML(initials(conversation.name))}</div>
-    <div class="message-details">
-     <strong>${escapeHTML(conversation.name)}</strong>
-     <p>${escapeHTML(last?last.text:conversation.product)}</p>
-    </div>
-    <span class="message-arrow">›</span>
-   </div>`;
- }).join("");
-}
-
-function openChat(id){
- activeChatId=id;
- renderChat();
-}
-
-function renderChat(){
- const conversation=messages.find(item=>item.id===activeChatId);
- if(!conversation)return;
-
- document.getElementById("messageList").style.display="none";
- const chat=document.getElementById("chatView");
- chat.style.display="block";
-
- chat.innerHTML=`
-  <button onclick="renderMessages()" style="border:0;background:#e7f6f6;color:#0789a5;padding:10px 13px;border-radius:9px;font-size:12px;font-weight:700;margin-bottom:12px">← Back to messages</button>
-  <div class="chat-box">
-   <div class="chat-header">
-    ${escapeHTML(conversation.name)}
-    <div style="font-size:11px;color:#879697;font-weight:500;margin-top:5px">${escapeHTML(conversation.product)}</div>
-   </div>
-   <div class="chat-messages" id="chatMessages">
-    ${conversation.messages.length?conversation.messages.map(message=>`
-     <div class="chat-bubble ${message.sender==="me"?"mine":""}">${escapeHTML(message.text)}</div>
-    `).join(""):`<div style="font-size:12px;color:#9ba8a9;text-align:center;margin:auto">Start the conversation</div>`}
-   </div>
-   <form class="chat-compose" onsubmit="sendMessage(event)">
-    <input id="chatInput" placeholder="Write a message..." required autocomplete="off">
-    <button class="interest-btn" type="submit">Send</button>
-   </form>
-  </div>`;
-
- const box=document.getElementById("chatMessages");
- box.scrollTop=box.scrollHeight;
-}
-
-function sendMessage(event){
- event.preventDefault();
- const input=document.getElementById("chatInput");
- const text=input.value.trim();
- if(!text)return;
-
- const conversation=messages.find(item=>item.id===activeChatId);
- if(!conversation)return;
-
- conversation.messages.push({sender:"me",text,created:Date.now()});
- saveMessages();
- renderChat();
+function renderBadge(){
+ const unread=Object.values(myChats).filter(c=>c&&c.unread).length;
+ const badge=document.getElementById("msgBadge");
+ badge.textContent=unread>9?"9+":unread;
+ badge.style.display=unread?"block":"none";
 }
 
 /* ---------- PROFILE ---------- */
@@ -947,7 +819,7 @@ function renderProfile(){
 
  document.getElementById("myPostCount").textContent=posts.filter(isOwn).length;
  document.getElementById("myInterestCount").textContent=posts.filter(isInterested).length;
- document.getElementById("myMessageCount").textContent=messages.length;
+ document.getElementById("myMessageCount").textContent=Object.keys(myChats).length;
 }
 
 function editProfile(){
@@ -997,7 +869,6 @@ function showMyPosts(){
  document.querySelector(".category-btn").classList.add("active");
  document.getElementById("searchInput").value="";
  document.getElementById("homePage").classList.add("active");
- document.getElementById("messagesPage").classList.remove("active");
  document.getElementById("profilePage").classList.remove("active");
  document.querySelectorAll(".nav-btn").forEach(btn=>btn.classList.remove("active"));
  document.getElementById("navHome").classList.add("active");
@@ -1091,18 +962,17 @@ authForm.addEventListener("submit",async event=>{
 
 /* ---------- PAGES ---------- */
 function showPage(page){
- ["home","messages","profile"].forEach(name=>{
+ ["home","profile"].forEach(name=>{
   document.getElementById(name+"Page").classList.toggle("active",name===page);
  });
  document.querySelectorAll(".nav-btn").forEach(btn=>btn.classList.remove("active"));
- const nav={home:"navHome",messages:"navMessages",profile:"navProfile"}[page];
+ const nav={home:"navHome",profile:"navProfile"}[page];
  if(nav)document.getElementById(nav).classList.add("active");
 
  if(page==="home"){
   showingMyPosts=false;
   renderFeed();
  }
- if(page==="messages")renderMessages();
  if(page==="profile")renderProfile();
  window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -1119,11 +989,12 @@ addEventListener("keydown",event=>{
 /* The page uses onclick="..." attributes, so these must be global */
 Object.assign(window,{
  showPage,setCategory,renderFeed,openPostPage,openGroupBuys,
- startConversation,toggleInterest,deletePost,openChat,renderMessages,
- sendMessage,editProfile,closeModal,showMyPosts,openAuth,logout
+ startConversation,toggleInterest,deletePost,openMessages,
+ editProfile,closeModal,showMyPosts,openAuth,logout
 });
 
 setAuthMode("login");
+if(location.hash==="#profile")showPage("profile");
 renderFeed();
 renderProfile();
 </script>
