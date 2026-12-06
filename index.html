@@ -1,552 +1,478 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#ffffff">
-<title>GoNetwork</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<title>gonetwork — Buy Smarter Together</title>
+<meta name="description" content="Find people who want to buy the same thing, buy as one group, and ask for a better price.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--page:#f0f9f8;--card:#fff;--ink:#193238;--muted:#879697;--teal:#0789a5;--green:#269775}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Inter,sans-serif;background:var(--page);color:var(--ink);min-height:100vh}
-button,input{font:inherit}button{cursor:pointer}
-.app{min-height:100vh;padding-bottom:90px}
-.header{height:82px;padding:0 5%;display:flex;align-items:center;justify-content:space-between;background:#fff;border-bottom:1px solid #edf2f1;position:sticky;top:0;z-index:20}
-.brand{display:flex;align-items:center;gap:12px;font-size:24px;font-weight:800;letter-spacing:-1px}
-.brand-mark{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#19aabb,#07829e);color:#fff;display:grid;place-items:center;font-size:22px}
-.header-right{display:flex;align-items:center;gap:13px}
-.location-chip{display:flex;align-items:center;gap:8px;background:#eff9f8;border:1px solid #e4f1f0;color:#829395;padding:11px 14px;border-radius:30px;font-size:12px;font-weight:600;max-width:180px}
-.location-chip span:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.avatar{width:42px;height:42px;border:0;border-radius:50%;background:#e5f5f5;color:#0789a5;font-weight:800}
-.main{width:100%;padding:25px 0}
-.page{display:none}.page.active{display:block}
-.section-heading{padding:0 4%;margin-bottom:20px}
-.section-heading h2{font-size:24px;font-weight:800}
-.section-heading p{font-size:13px;color:var(--muted);margin-top:6px}
-.search-wrap{padding:0 4%;margin-bottom:20px}
-.search-box{height:57px;background:#fff;border:1px solid #e8eeee;border-radius:17px;display:flex;align-items:center;gap:12px;padding:0 17px;box-shadow:0 2px 8px rgba(20,60,65,.025)}
-.search-box:focus-within{border-color:#20a2ae}
-.search-icon{font-size:22px;color:#8b9a9c}
-.search-box input{width:100%;border:0;outline:0;background:transparent;color:var(--ink);font-size:14px}
-.search-box input::placeholder{color:#a2adae}
-.categories{display:flex;gap:10px;overflow-x:auto;padding:0 4% 5px;margin-bottom:20px;scrollbar-width:none}
-.categories::-webkit-scrollbar{display:none}
-.category-btn{flex-shrink:0;border:1px solid #e6eeee;background:#fff;color:#829294;padding:11px 21px;border-radius:30px;font-size:12px;font-weight:700}
-.category-btn.active{background:#0789a5;color:#fff;border-color:#0789a5}
-.feed{width:100%;display:flex;flex-direction:column;gap:19px;padding:0 4%}
-.post-card{width:100%;background:#fff;border:1px solid #e9f0ef;border-radius:23px;padding:23px;box-shadow:0 5px 18px rgba(31,76,75,.055)}
-.post-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
-.author{display:flex;align-items:center;gap:12px;min-width:0}
-.author-avatar{width:48px;height:48px;flex-shrink:0;border-radius:15px;display:grid;place-items:center;background:#e5f5f5;color:#087f9e;font-size:14px;font-weight:800}
-.author-name{font-size:15px;font-weight:800;color:#1d3439}
-.author-time{font-size:12px;color:#899597;margin-top:5px}
-.role-tag{padding:8px 13px;border-radius:20px;background:#e8f6f7;color:#087f9e;font-size:10px;font-weight:800}
-.role-tag.dealer{background:#e8f7f0;color:#269775}
-.post-meta{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-bottom:13px}
-.meta-text{font-size:11px;color:#087f9e;font-weight:800;text-transform:uppercase;letter-spacing:.6px}
-.meta-dot{color:#b9c7c6;font-size:12px}
-.product-name{font-size:23px;font-weight:800;letter-spacing:-.7px;line-height:1.35;color:#1d3439;margin-bottom:17px}
-.info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:17px 0}
-.info-box{min-width:0;background:#eff8f7;border:1px solid #e9f4f2;border-radius:15px;padding:15px}
-.info-label{display:block;color:#89999a;font-size:11px;font-weight:700;margin-bottom:8px}
-.info-value{display:block;color:#20383d;font-size:17px;font-weight:800;line-height:1.4;overflow-wrap:anywhere}
-.info-value.small{font-size:14px}
-.details-box{background:#f5faf9;border:1px solid #e6f1ef;border-radius:15px;padding:17px;margin-top:13px}
-.details-heading{font-size:11px;color:#0789a5;font-weight:800;text-transform:uppercase;letter-spacing:.7px;margin-bottom:9px}
-.details-text{color:#53696b;font-size:13px;line-height:1.8;overflow-wrap:anywhere;white-space:pre-wrap}
-.discount-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
-.discount-tier{background:#fff;border:1px solid #e5efed;border-radius:12px;padding:12px 8px;text-align:center}
-.discount-tier span{display:block;color:#849596;font-size:10px;font-weight:700;margin-bottom:7px}
-.discount-tier strong{font-size:19px;color:#269775;font-weight:800}
-.discount-current{margin-top:12px;padding:11px 12px;background:#eaf7f0;border-radius:11px;color:#247b5c;font-size:12px;font-weight:700;line-height:1.6}
-.post-footer{border-top:1px solid #e9efee;margin-top:19px;padding-top:16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
-.interest-count{font-size:12px;color:#899596;font-weight:600}
-.post-actions{display:flex;gap:9px;align-items:center}
-.message-btn,.interest-btn{border:0;padding:12px 17px;border-radius:12px;font-size:12px;font-weight:800;white-space:nowrap}
-.message-btn{background:#e7f6f6;color:#0789a5}
-.interest-btn{background:linear-gradient(135deg,#0d9bb0,#087c9d);color:#fff}
-.interest-btn.selected{background:#e7f6f0;color:#269775}
-.delete-btn{background:#f6eeee;color:#a45b5b}
-.empty-state{background:#fff;border:1px solid #e7efee;border-radius:18px;text-align:center;padding:60px 20px}
-.empty-state h3{font-size:18px;margin-bottom:8px}
-.empty-state p{font-size:13px;color:#849396;line-height:1.7}
-.profile-area,.message-area{padding:0 4%}
-.profile-card{background:#fff;border:1px solid #e7efee;border-radius:20px;padding:28px;text-align:center}
-.profile-avatar{width:75px;height:75px;border-radius:50%;display:grid;place-items:center;margin:0 auto 14px;background:#e5f5f5;color:#087f9e;font-size:23px;font-weight:800}
-.profile-card h2{font-size:21px;margin-bottom:6px}
-.profile-card p{font-size:13px;color:#849396}
-.profile-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:24px}
-.stat{background:#eff8f7;border-radius:13px;padding:16px 5px}
-.stat strong{display:block;font-size:20px;margin-bottom:5px}
-.stat span{font-size:10px;color:#879596;font-weight:700}
-.profile-options{margin-top:16px;background:#fff;border:1px solid #e7efee;border-radius:16px;overflow:hidden}
-.profile-option{display:flex;justify-content:space-between;align-items:center;padding:19px;border-bottom:1px solid #edf1f0;font-size:13px;font-weight:700;color:#294044;text-decoration:none}
-.profile-option:last-child{border-bottom:0}
-.profile-option span:last-child{font-size:21px;color:#9aa7a8}
-.dealer-link{color:#0789a5!important}
-.message-list{display:flex;flex-direction:column;gap:10px}
-.message-item{display:flex;align-items:center;gap:13px;padding:16px;background:#fff;border:1px solid #e7efee;border-radius:15px;cursor:pointer}
-.message-details{flex:1;min-width:0}
-.message-details strong{display:block;font-size:14px;margin-bottom:5px}
-.message-details p{font-size:12px;color:#9ba8a9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.message-arrow{font-size:21px;color:#8da1a2}
-.chat-box{background:#fff;border:1px solid #e7efee;border-radius:15px;overflow:hidden}
-.chat-header{padding:17px;border-bottom:1px solid #e7efee;font-size:14px;font-weight:800}
-.chat-messages{height:320px;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:11px}
-.chat-bubble{max-width:80%;padding:12px 15px;border-radius:14px;font-size:13px;line-height:1.6;background:#edf6f5;color:#34494d;align-self:flex-start;overflow-wrap:anywhere}
-.chat-bubble.mine{background:#0789a5;color:#fff;align-self:flex-end}
-.chat-compose{display:flex;gap:9px;padding:12px;border-top:1px solid #e7efee}
-.chat-compose input{flex:1;min-width:0;border:1px solid #e3eceb;border-radius:10px;padding:12px;font-size:13px;background:#f7fbfa;color:#193238}
-.bottom-nav{position:fixed;z-index:50;bottom:0;left:0;width:100%;height:78px;padding:7px 12px max(7px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);align-items:center;background:rgba(255,255,255,.97);border-top:1px solid #e8eeee;box-shadow:0 -3px 14px rgba(30,70,70,.035);backdrop-filter:blur(15px)}
-.nav-btn{border:0;background:transparent;color:#9ba8a9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:60px;font-size:10px;font-weight:700}
-.nav-icon{font-size:23px;line-height:1}
-.nav-btn.active{color:#087f9e}
-.create-nav{color:#0789a5}
-.create-circle{width:43px;height:43px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(135deg,#18a8b8,#087d9c);color:#fff;font-size:28px;line-height:1}
-.modal-overlay{position:fixed;inset:0;z-index:100;background:rgba(15,40,42,.45);display:none;align-items:center;justify-content:center;padding:18px}
-.modal-overlay.show{display:flex}
-.modal{background:#fff;border:1px solid #e7efee;border-radius:18px;width:100%;max-width:400px;padding:23px}
-.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
-.modal-header h2{font-size:18px}
-.close-btn{border:0;background:none;font-size:25px;color:#879596}
-.form-group{margin-bottom:16px}
-.form-group label{display:block;font-size:12px;font-weight:700;margin-bottom:8px}
-.form-control{width:100%;border:1px solid #e2ecea;border-radius:10px;padding:13px;font-size:13px;outline:none;background:#f7fbfa;color:#193238}
-.form-control:focus{border-color:#0789a5}
-.toast{position:fixed;z-index:120;bottom:95px;left:50%;transform:translateX(-50%) translateY(15px);opacity:0;pointer-events:none;background:#193c42;color:#fff;padding:13px 18px;border-radius:12px;font-size:12px;font-weight:600;transition:.25s;max-width:calc(100% - 30px);text-align:center}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-@media(max-width:480px){
-.header{height:76px;padding:0 14px}.brand{font-size:21px;gap:9px}.brand-mark{width:40px;height:40px}
-.location-chip{max-width:120px;font-size:10px;padding:10px}
-.main{padding-top:17px}.section-heading,.search-wrap{padding-left:14px;padding-right:14px}
-.categories{padding-left:14px;padding-right:14px}.feed{padding:0 10px;gap:15px}
-.post-card{padding:18px 15px;border-radius:21px}.product-name{font-size:21px}
-.info-box{padding:13px 12px}.info-value{font-size:15px}.info-value.small{font-size:13px}
-.post-actions{gap:6px}.message-btn,.interest-btn{padding:11px 12px;font-size:11px}
-.profile-area,.message-area{padding:0 14px}
-}
-@media(max-width:350px){
-.info-grid{grid-template-columns:1fr}.discount-grid{grid-template-columns:1fr}
-.post-footer{align-items:flex-start;flex-direction:column}.post-actions{width:100%}
-.post-actions button{flex:1}
-}
+  :root{
+    --night:#0a2257; --night-2:#102e6e; --cream:#f5f9ff; --dim:#c6d8f7;
+    --lime:#b9dcff; --coral:#1763e6; --ink:#0b1f45; --muted:#42567a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{background:#000;scroll-behavior:smooth}
+  body{font-family:Inter,system-ui,sans-serif;color:var(--ink);line-height:1.65;overflow-x:hidden}
+  h1,h2{font-family:Fraunces,Georgia,serif;font-weight:800;line-height:1.05;letter-spacing:-.01em}
+  a{color:inherit}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+
+  /* ---------- SPACE BACKGROUND ---------- */
+  #space{position:fixed;top:0;left:0;width:100%;height:100vh;height:100lvh;z-index:-1;display:block;background:#000}
+
+  /* ---------- HERO ---------- */
+  .hero{position:relative;min-height:84vh;color:#fff;display:flex;flex-direction:column;overflow:hidden}
+  .hero::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 30% 55%,rgba(6,30,86,.8) 0%,rgba(6,30,86,.5) 45%,rgba(6,30,86,0) 80%);pointer-events:none}
+  nav,.hero-body{position:relative;z-index:2;text-shadow:0 1px 14px rgba(4,20,60,.55)}
+  .hero > .wrap{width:100%}
+  nav{display:flex;justify-content:space-between;align-items:center;padding:26px 0}
+  .logo{font-weight:600;text-decoration:none;display:flex;align-items:center;gap:10px}
+  .logo i{display:inline-flex;gap:3px}
+  .logo i b{width:7px;height:7px;border-radius:50%;background:var(--lime);animation:hop 1.8s ease-in-out infinite}
+  .logo i b:nth-child(2){animation-delay:.15s}.logo i b:nth-child(3){animation-delay:.3s}
+  @keyframes hop{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+  .nav-link{text-decoration:none;font-weight:500;font-size:15px;color:var(--lime)}
+
+  .hero-body{flex:1;display:flex;flex-direction:column;justify-content:center;padding-top:30px;padding-bottom:110px}
+  .kicker{color:var(--dim);font-size:15px;margin-bottom:22px;letter-spacing:.02em}
+  .hero h1{font-size:clamp(44px,8vw,104px);max-width:900px}
+  .rot{display:inline-block;position:relative;height:1.08em;overflow:hidden;vertical-align:bottom;color:var(--lime);font-style:italic;font-weight:500}
+  .rot span{display:block;animation:roll 12s cubic-bezier(.7,0,.3,1) infinite}
+  .rot em{display:block;font-style:italic;height:1.08em}
+  @keyframes roll{
+    0%,13%{transform:translateY(0)}
+    16.6%,29.6%{transform:translateY(-1.08em)}
+    33.3%,46.3%{transform:translateY(-2.16em)}
+    50%,63%{transform:translateY(-3.24em)}
+    66.6%,79.6%{transform:translateY(-4.32em)}
+    83.3%,96.3%{transform:translateY(-5.40em)}
+    100%{transform:translateY(-6.48em)}
+  }
+  .hero p.lead{font-size:clamp(17px,2vw,20px);color:#e3edff;max-width:560px;margin:28px 0 40px}
+  .hero p.lead strong{color:#fff;font-weight:600}
+
+  .btns{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+  .btn{position:relative;display:inline-flex;align-items:center;gap:10px;padding:16px 30px;border-radius:999px;font-weight:600;font-size:16px;text-decoration:none;overflow:hidden;isolation:isolate}
+  .btn-main{background:var(--lime);color:var(--night);text-shadow:none}
+  .btn-main::before{content:"";position:absolute;inset:0;background:#fff;transform:translateX(-101%);transition:transform .35s cubic-bezier(.7,0,.3,1);z-index:-1}
+  .btn-main:hover::before{transform:translateX(0)}
+  .btn-main .arr{transition:transform .3s}
+  .btn-main:hover .arr{transform:translateX(5px)}
+  .btn-line{color:currentColor;padding:16px 6px;border-radius:0}
+  .btn-line::after{content:"";position:absolute;left:6px;right:6px;bottom:10px;height:2px;background:currentColor;transform-origin:right;transition:transform .35s}
+  .btn-line:hover::after{transform:scaleX(.3)}
+
+  /* ---------- SECTIONS ---------- */
+  section{padding:64px 0;overflow-x:clip}
+  .light{background:rgba(245,249,255,.84)}
+  .label{font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--coral);margin-bottom:18px}
+  h2{font-size:clamp(34px,5vw,60px);margin-bottom:28px;max-width:820px}
+  .body{font-size:clamp(17px,1.8vw,20px);color:var(--muted);max-width:660px}
+  .body + .body{margin-top:18px}
+  .body strong{color:var(--ink);font-weight:600}
+
+  /* The idea: split statement */
+  .split{display:block}
+  /* How it works: timeline */
+  .timeline{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:64px}
+  .timeline::before{content:"";position:absolute;left:0;right:0;top:9px;height:2px;background:repeating-linear-gradient(90deg,var(--ink) 0 8px,transparent 8px 16px);opacity:.25}
+  .timeline::after{content:"";position:absolute;top:5px;left:0;width:10px;height:10px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 6px rgba(23,99,230,.2);animation:travel 6s ease-in-out infinite}
+  @keyframes travel{0%{left:0}100%{left:calc(100% - 10px)}}
+  .t{position:relative;padding-top:42px}
+  .t::before{content:"";position:absolute;top:2px;left:0;width:16px;height:16px;border-radius:50%;background:var(--cream);border:2px solid var(--ink)}
+  .t .n{font-family:Fraunces,serif;font-style:italic;font-size:15px;color:var(--coral);display:block;margin-bottom:6px}
+  .t h3{font-family:Fraunces,serif;font-size:24px;font-weight:800;margin-bottom:8px}
+  .t p{color:var(--muted);font-size:16px}
+
+  /* Examples: big typographic rows */
+  .dark{background:rgba(8,34,92,.86);color:#fff}
+  .dark .label{color:var(--lime)}
+  .rows{margin-top:40px}
+  .row{display:grid;grid-template-columns:70px 1fr;gap:20px;padding:34px 0;border-top:1px solid rgba(245,249,255,.18);align-items:baseline;transition:padding .35s}
+  .row:last-child{border-bottom:1px solid rgba(245,249,255,.18)}
+  .row .tag{font-size:13px;color:var(--lime);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+  .row h3{font-family:Fraunces,serif;font-size:clamp(26px,3.6vw,44px);font-weight:500;line-height:1.15;transition:color .3s,transform .35s}
+  .row p{color:var(--dim);margin-top:10px;max-width:640px;font-size:17px}
+  .row:hover h3{color:var(--lime);transform:translateX(12px)}
+
+  /* Distance: orbits */
+  .orbit-wrap{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+  .orbits{position:relative;aspect-ratio:1;max-width:440px;width:100%;margin:0 auto}
+  .ring{position:absolute;border-radius:50%;border:1.5px dashed rgba(11,31,69,.3);top:50%;left:50%;transform:translate(-50%,-50%)}
+  .ring.r1{width:28%;height:28%}.ring.r2{width:52%;height:52%}.ring.r3{width:76%;height:76%}.ring.r4{width:100%;height:100%}
+  .spin{position:absolute;inset:0;border-radius:50%}
+  .spin b{position:absolute;top:-6px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ink)}
+  .r1 .spin{animation:rot 7s linear infinite}
+  .r2 .spin{animation:rot 12s linear infinite reverse}
+  .r3 .spin{animation:rot 18s linear infinite}
+  .r4 .spin{animation:rot 26s linear infinite reverse}
+  .r4 .spin b{background:var(--coral)}
+  @keyframes rot{to{transform:rotate(360deg)}}
+  .center{position:absolute;top:50%;left:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--coral)}
+  .center::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--coral);animation:ping 2.4s ease-out infinite}
+  @keyframes ping{to{transform:scale(4);opacity:0}}
+  .rlabel{position:absolute;left:50%;transform:translateX(-50%);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--cream);padding:0 6px;white-space:nowrap}
+  .dlist{list-style:none;margin-top:28px}
+  .dlist li{font-family:Fraunces,serif;font-size:clamp(26px,3.4vw,40px);font-weight:500;line-height:1.35;color:rgba(11,31,69,.38);transition:color .3s}
+  .dlist li:hover{color:var(--ink)}
+  .dlist li span{font-family:Inter,sans-serif;font-size:15px;color:var(--muted);margin-left:12px;font-weight:400}
+
+  /* Who: inline highlight */
+  .who h2{max-width:980px}
+  .hl{background:linear-gradient(transparent 62%,var(--lime) 62%);padding:0 4px}
+
+  /* Closing */
+  .closing{background:rgba(8,34,92,.8);color:#fff;text-align:center;padding:130px 0 100px;position:relative;overflow:hidden}
+  .closing h2{font-size:clamp(46px,9vw,120px);margin:0 auto 26px}
+  .closing h2 .w{display:inline-block;animation:bob 3.2s ease-in-out infinite}
+  .closing h2 .w:nth-child(2){animation-delay:.2s}.closing h2 .w:nth-child(3){animation-delay:.4s;color:var(--lime);font-style:italic;font-weight:500}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  .closing p{color:var(--dim);font-size:18px;max-width:520px;margin:0 auto 40px}
+  .closing .btns{justify-content:center}
+  .closing .motto{margin:56px auto 0;color:var(--dim);font-size:15px;letter-spacing:.04em}
+  .motto b{color:#fff;font-weight:600}
+  footer{background:rgba(8,34,92,.8);color:var(--dim);font-size:14px;text-align:center;padding:0 0 36px}
+
+  /* ---------- LOGIN / SIGNUP BOTTOM SHEET ---------- */
+  .scrim{position:fixed;inset:0;background:rgba(4,18,52,.55);opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s;z-index:90}
+  .sheet{position:fixed;left:0;right:0;bottom:0;height:50vh;min-height:360px;background:var(--cream);border-radius:26px 26px 0 0;box-shadow:0 -20px 60px rgba(0,0,0,.35);transform:translateY(100%);transition:transform .5s cubic-bezier(.22,1,.36,1);z-index:100;display:flex;flex-direction:column;overflow:hidden}
+  .sheet-bar{flex:none;position:relative;height:34px;display:flex;justify-content:center;align-items:center}
+  .sheet-bar::before{content:"";width:44px;height:5px;border-radius:3px;background:rgba(11,31,69,.25)}
+  .sheet-close{position:absolute;right:14px;top:4px;width:30px;height:30px;border:0;background:none;font-size:24px;line-height:1;color:var(--muted);cursor:pointer;border-radius:50%}
+  .sheet-close:hover{color:var(--ink)}
+  .auth{flex:1;overflow-y:auto;padding:0 20px 14px}
+  .auth-in{max-width:400px;margin:0 auto}
+  .tabs{display:flex;gap:28px;margin-bottom:8px}
+  .tab{background:none;border:0;font-family:Fraunces,serif;font-weight:800;font-size:26px;color:rgba(11,31,69,.3);cursor:pointer;padding:0 0 4px;border-bottom:3px solid transparent}
+  .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--coral)}
+  .field{display:block;margin-bottom:6px}
+  .field span{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .field input{width:100%;border:0;border-bottom:2px solid rgba(11,31,69,.25);background:none;padding:3px 0 5px;font:inherit;font-size:17px;color:var(--ink);outline:none;transition:border-color .2s}
+  .field input:focus{border-bottom-color:var(--coral)}
+  .signup-only{display:none}
+  .auth.is-signup .signup-only{display:block}
+  .go{width:100%;margin-top:6px;border:0;cursor:pointer;background:var(--night);color:var(--lime);font:inherit;font-weight:600;font-size:16px;padding:15px;border-radius:999px;transition:background .2s,color .2s}
+  .go:hover{background:var(--lime);color:var(--night)}
+  .err{min-height:18px;margin-top:8px;font-size:13px;font-weight:500;color:#c62828;text-align:center}
+  .go[disabled]{opacity:.6;cursor:wait}
+  .switch{margin-top:6px;font-size:14px;color:var(--muted);text-align:center}
+  .switch button{background:none;border:0;font:inherit;font-weight:600;color:var(--ink);text-decoration:underline;cursor:pointer}
+  body.sheet-open{overflow:hidden}
+  body.sheet-open .scrim{opacity:1;visibility:visible;transition:opacity .35s}
+  body.sheet-open .sheet{transform:translateY(0)}
+
+  @media (max-width:900px){
+    .split,.orbit-wrap{grid-template-columns:1fr;gap:40px}
+    .timeline{grid-template-columns:1fr 1fr;row-gap:44px}
+    .timeline::before,.timeline::after{display:none}
+    section{padding:56px 0}
+  }
+  @media (max-width:520px){
+    .timeline{grid-template-columns:1fr}
+    .row{grid-template-columns:1fr;gap:6px}
+    .btns{flex-direction:column;align-items:stretch}
+    .btn{justify-content:center}
+    .nav-link{display:none}
+    .hero::after{background:rgba(6,30,86,.38)}
+  }
+
+  /* ---------- SPACE: text sections sit directly on the sky ---------- */
+  .light{--ink:#f5f9ff;--muted:#c6d8f7;--coral:#7db6ff;--cream:#071538;background:rgba(5,14,40,.45);color:var(--ink)}
+  .light .hl{background:linear-gradient(transparent 62%,#1763e6 62%)}
+  .light .ring{border-color:rgba(245,249,255,.3)}
+  .light .dlist li{color:rgba(245,249,255,.45)}
+  .light .dlist li:hover{color:#fff}
+  .dark,.closing,footer{background:rgba(10,34,87,.6)}
+
+  /* ---------- BLACK SPACE ---------- */
+  .hero::after{display:none}
+  .light,.dark,.closing,footer{background:transparent}
+  .light{--cream:#000}
+
+  .scroll-hint{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--dim);font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+  .scroll-hint svg{width:22px;height:22px;animation:nudge 1.6s ease-in-out infinite}
+  @keyframes nudge{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(7px);opacity:1}}
+  .scroll-hint:hover{color:#fff}
+
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important}
+  }
 </style>
 </head>
 <body>
-<div class="app">
-<header class="header">
- <div class="brand"><div class="brand-mark">G</div>GoNetwork</div>
- <div class="header-right">
-  <div class="location-chip"><span>⌖</span><span id="headerLocation">Set location</span></div>
-  <button class="avatar" id="headerAvatar" onclick="showPage('profile')">U</button>
- </div>
+
+<canvas id="space" aria-hidden="true"></canvas>
+
+<header class="hero">
+  <div class="wrap">
+    <nav>
+      <a href="#" class="logo"><i><b></b><b></b><b></b></i>gonetwork</a>
+      <a href="loginsignup.html" class="nav-link">Log in →</a>
+    </nav>
+  </div>
+  <div class="wrap hero-body">
+    <p class="kicker">Group buying, for everyone</p>
+    <h1>Buy
+      <span class="rot"><span>
+        <em>cars</em><em>machinery</em><em>inventory</em><em>raw materials</em><em>imports</em><em>vehicles</em><em>cars</em>
+      </span></span><br>together.</h1>
+    <p class="lead">Want to buy something? Find others who want <strong>the same thing</strong>, join them, and ask for a lower price as one group.</p>
+    <div class="btns">
+      <a href="home.html" class="btn btn-main">Continue without login <span class="arr">→</span></a>
+      <a href="loginsignup.html" class="btn btn-line">Login / Sign up</a>
+    </div>
+  </div>
+  <a href="#idea" class="scroll-hint" aria-label="Scroll down">Scroll
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+  </a>
 </header>
 
-<main class="main">
-<section class="page active" id="homePage">
- <div class="search-wrap">
-  <div class="search-box">
-   <span class="search-icon">⌕</span>
-   <input id="searchInput" type="search" placeholder="Search products, locations or buyers..." oninput="renderFeed()">
+<section class="light" id="idea">
+  <div class="wrap split">
+    <div>
+      <p class="label">The idea</p>
+      <h2>Buy more together. Pay less each.</h2>
+      <p class="body">Sellers often give a lower price when someone buys a lot. One person or one small shop usually can't buy that much.</p>
+      <p class="body">We help you find others who need the same thing. <strong>You join them and buy as one big customer,</strong> so you can ask for a better deal.</p>
+    </div>
   </div>
- </div>
- <div class="categories">
-  <button class="category-btn active" onclick="setCategory('All',this)">All</button>
-  <button class="category-btn" onclick="setCategory('Buyer',this)">Buyers</button>
-  <button class="category-btn" onclick="setCategory('Dealer',this)">Dealers</button>
-  <button class="category-btn" onclick="setCategory('Electronics',this)">Electronics</button>
-  <button class="category-btn" onclick="setCategory('Cars',this)">Cars</button>
-  <button class="category-btn" onclick="setCategory('Furniture',this)">Furniture</button>
-  <button class="category-btn" onclick="setCategory('Other',this)">Others</button>
- </div>
- <div class="feed" id="feed"></div>
 </section>
 
-<section class="page" id="messagesPage">
- <div class="section-heading"><h2>Messages</h2><p>Your conversations</p></div>
- <div class="message-area">
-  <div id="messageList" class="message-list"></div>
-  <div id="chatView" style="display:none"></div>
- </div>
+<section class="light" style="padding-top:0">
+  <div class="wrap">
+    <p class="label">How it works</p>
+    <h2>Four easy steps</h2>
+    <div class="timeline">
+      <div class="t"><span class="n">one</span><h3>Say what you need</h3><p>Tell us the product, how many, your budget, your place and when you need it.</p></div>
+      <div class="t"><span class="n">two</span><h3>Find buyers</h3><p>We show you people who want something similar.</p></div>
+      <div class="t"><span class="n">three</span><h3>Make a group</h3><p>Chat together, compare sellers and share what you know.</p></div>
+      <div class="t"><span class="n">four</span><h3>Get a deal &amp; buy</h3><p>Go to sellers as a group and ask for a lower price.</p></div>
+    </div>
+  </div>
 </section>
 
-<section class="page" id="profilePage">
- <div class="section-heading"><h2>Profile</h2><p>Your account</p></div>
- <div class="profile-area">
-  <div class="profile-card">
-   <div class="profile-avatar" id="profileAvatar">U</div>
-   <h2 id="profileName">Your Name</h2>
-   <p id="profileMeta">Location not set</p>
-   <div class="profile-stats">
-    <div class="stat"><strong id="myPostCount">0</strong><span>Posts</span></div>
-    <div class="stat"><strong id="myInterestCount">0</strong><span>Interests</span></div>
-    <div class="stat"><strong id="myMessageCount">0</strong><span>Chats</span></div>
-   </div>
+<section class="dark">
+  <div class="wrap">
+    <p class="label">Examples</p>
+    <h2>Here's how people can use it</h2>
+    <div class="rows">
+      <div class="row"><span class="tag">Local</span><div><h3>20 neighbours, same car</h3><p>20 people living within 100 km want the same car. They go to the dealer together and ask for a group discount.</p></div></div>
+      <div class="row"><span class="tag">Cities</span><div><h3>Shop owners buy stock together</h3><p>Shops in different cities put their orders together for goods or raw materials.</p></div></div>
+      <div class="row"><span class="tag">Global</span><div><h3>Businesses import together</h3><p>Businesses that want the same product from another country order it as a group.</p></div></div>
+    </div>
   </div>
-  <div class="profile-options">
-   <a href="deler.html" class="profile-option"><span class="dealer-link">Register yourself as a dealer</span><span>›</span></a>
-   <a href="javascript:void(0)" onclick="editProfile()" class="profile-option"><span>Edit profile</span><span>›</span></a>
-   <a href="javascript:void(0)" onclick="showMyPosts()" class="profile-option"><span>My posts</span><span>›</span></a>
-  </div>
- </div>
 </section>
-</main>
+
+<section class="light">
+  <div class="wrap orbit-wrap">
+    <div class="orbits" aria-hidden="true">
+      <div class="ring r4"><div class="spin"><b></b></div></div>
+      <div class="ring r3"><div class="spin"><b></b></div></div>
+      <div class="ring r2"><div class="spin"><b></b></div></div>
+      <div class="ring r1"><div class="spin"><b></b></div></div>
+      <div class="center"></div>
+    </div>
+    <div>
+      <p class="label">Any distance</p>
+      <h2>Near you or far away</h2>
+      <p class="body">You decide where to look for other buyers.</p>
+      <ul class="dlist">
+        <li>Local <span>your city or area</span></li>
+        <li>Intercity <span>nearby cities</span></li>
+        <li>Interstate <span>other states</span></li>
+        <li>International <span>other countries</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="who light" style="padding-top:0">
+  <div class="wrap">
+    <p class="label">Who it's for</p>
+    <h2>For families, shop owners, small businesses and importers. <span class="hl">Alone you are one buyer. Together you have more power.</span></h2>
+  </div>
+</section>
+
+<div class="closing">
+  <div class="wrap">
+    <h2><span class="w">Buy</span> <span class="w">smarter</span> <span class="w">together.</span></h2>
+    <p>Look at buying groups now, or make an account and post what you need.</p>
+    <div class="btns">
+      <a href="home.html" class="btn btn-main">Continue without login <span class="arr">→</span></a>
+      <a href="loginsignup.html" class="btn btn-line">Login / Sign up</a>
+    </div>
+    <p class="motto"><b>Connect</b> buyers · <b>Combine</b> demand · <b>Negotiate</b> better prices</p>
+  </div>
+</div>
+<footer>© 2026 gonetwork</footer>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Login or sign up" aria-hidden="true">
+  <div class="sheet-bar"><button class="sheet-close" id="sheetClose" aria-label="Close">×</button></div>
+  <div class="auth" id="auth">
+    <div class="auth-in">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="tabLogin" aria-selected="true" type="button">Log in</button>
+        <button class="tab" role="tab" id="tabSignup" aria-selected="false" type="button">Sign up</button>
+      </div>
+      <form id="authForm">
+        <label class="field signup-only"><span>Full name</span><input type="text" id="fName" autocomplete="name"></label>
+        <label class="field"><span>Email</span><input type="email" id="fEmail" required autocomplete="email"></label>
+        <label class="field"><span>Password</span><input type="password" id="fPass" required minlength="6" autocomplete="current-password"></label>
+        <button class="go" type="submit" id="goBtn">Log in</button>
+      </form>
+      <p class="err" id="authErr" role="alert"></p>
+      <p class="switch" id="switchTxt"></p>
+    </div>
+  </div>
 </div>
 
-<nav class="bottom-nav">
- <button class="nav-btn active" id="navHome" onclick="showPage('home')"><span class="nav-icon">⌂</span><span>Home</span></button>
- <button class="nav-btn" onclick="openGroupBuys()"><span class="nav-icon">▦</span><span>Group Buys</span></button>
- <button class="nav-btn create-nav" onclick="openPostPage()"><span class="create-circle">+</span><span>Create Post</span></button>
- <button class="nav-btn" id="navMessages" onclick="showPage('messages')"><span class="nav-icon">▤</span><span>Messages</span></button>
- <button class="nav-btn" id="navProfile" onclick="showPage('profile')"><span class="nav-icon">◎</span><span>Profile</span></button>
-</nav>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
-<div class="modal-overlay" id="profileModal">
- <div class="modal">
-  <div class="modal-header"><h2>Edit profile</h2><button class="close-btn" onclick="closeModal('profileModal')">×</button></div>
-  <form id="profileForm">
-   <div class="form-group"><label>Your name</label><input class="form-control" id="editName" required></div>
-   <div class="form-group"><label>Your location</label><input class="form-control" id="editLocation" required></div>
-   <button class="interest-btn" style="width:100%" type="submit">Save changes</button>
-  </form>
- </div>
-</div>
-<div class="toast" id="toast"></div>
+const firebaseConfig = {
+  apiKey: "AIzaSyBcLX7dcMjK3CWrmWydS0KBMurNArcAK6g",
+  authDomain: "ai-atricle-hackathon-project.firebaseapp.com",
+  databaseURL: "https://ai-atricle-hackathon-project-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ai-atricle-hackathon-project",
+  storageBucket: "ai-atricle-hackathon-project.firebasestorage.app",
+  messagingSenderId: "428626180691",
+  appId: "1:428626180691:web:f5cc880da51882bb4464a6",
+  measurementId: "G-CEM4SLJDZ9"
+};
+const auth = getAuth(initializeApp(firebaseConfig));
 
+const messages = {
+  'auth/email-already-in-use': 'This email already has an account. Try logging in.',
+  'auth/invalid-email': 'That email address does not look right.',
+  'auth/weak-password': 'Password is too weak. Use at least 6 characters.',
+  'auth/invalid-credential': 'Wrong email or password.',
+  'auth/user-not-found': 'No account with this email. Try signing up.',
+  'auth/wrong-password': 'Wrong email or password.',
+  'auth/too-many-requests': 'Too many tries. Please wait a bit and try again.',
+  'auth/network-request-failed': 'Network problem. Check your internet and try again.',
+  'auth/operation-not-allowed': 'Email sign-in is not turned on in Firebase yet.',
+  'auth/unauthorized-domain': 'This website address is not allowed in Firebase yet.'
+};
+window.gnAuth = {
+  async signup(name, email, pw){
+    const cred = await createUserWithEmailAndPassword(auth, email, pw);
+    if (name) await updateProfile(cred.user, { displayName: name });
+    return cred.user;
+  },
+  async login(email, pw){ return (await signInWithEmailAndPassword(auth, email, pw)).user; },
+  explain(e){ return messages[e && e.code] || 'Something went wrong. Please try again.'; }
+};
+</script>
 <script>
-const STORAGE_KEY="gonetwork_home_v1";
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const samplePosts=[
-{id:1,type:"Buyer",category:"Electronics",author:"Rahul Das",product:"iPhone 16 Pro",location:"Siliguri, West Bengal",details:"Looking for people interested in purchasing the same model. Hoping to negotiate a better group price.",targetPrice:"₹95,000",interested:4,created:Date.now()-21600000},
-{id:2,type:"Dealer",category:"Electronics",author:"Sharma Electronics",product:"Samsung Galaxy S Series",location:"Siliguri, West Bengal",details:"Group discounts available on selected smartphone models. Contact us to discuss available offers.",targetPrice:"₹55,000",quantity:"",unit:"units",interested:8,created:Date.now()-28800000},
-{id:3,type:"Buyer",category:"Cars",author:"Ananya Roy",product:"Tata Nexon",location:"Jalpaiguri, West Bengal",details:"Searching for other people planning to purchase a Tata Nexon. Interested in negotiating a group deal.",targetPrice:"₹9,00,000",interested:7,created:Date.now()-36000000},
-{id:4,type:"Buyer",category:"Other",author:"Sourav Dey",product:"Royal Enfield Classic 350",location:"Malbazar, West Bengal",details:"I am planning to buy a Classic 350 and looking for other interested buyers nearby.",targetPrice:"₹1,90,000",interested:5,created:Date.now()-43200000},
-{id:5,type:"Dealer",category:"Cars",author:"North Bengal Motors",product:"Maruti Suzuki Fronx",location:"Siliguri, West Bengal",details:"We welcome group enquiries for selected car models. Special pricing may be available depending on group size.",targetPrice:"Contact for price",quantity:"",unit:"cars",interested:9,created:Date.now()-50400000},
-{id:6,type:"Buyer",category:"Electronics",author:"Priya Sharma",product:"LG 1.5 Ton AC",location:"Alipurduar, West Bengal",details:"Looking for buyers who want to purchase the same AC model. Hoping to get a better price through combined demand.",targetPrice:"₹38,000",interested:6,created:Date.now()-57600000},
-{id:7,type:"Dealer",category:"Furniture",author:"City Furniture House",product:"Wooden Bedroom Furniture Set",location:"Jalpaiguri, West Bengal",details:"Bulk orders for furniture are welcome. We can discuss customised group pricing.",targetPrice:"₹45,000",quantity:"",unit:"sets",interested:11,created:Date.now()-64800000},
-{id:8,type:"Buyer",category:"Electronics",author:"Ritwik Paul",product:"Sony Bravia 55-inch TV",location:"Dhupguri, West Bengal",details:"Want to find other buyers interested in this television model before placing an order.",targetPrice:"₹65,000",interested:3,created:Date.now()-72000000}
-];
-
-function loadData(){
- try{
-  const saved=localStorage.getItem(STORAGE_KEY);
-  if(saved){
-   const parsed=JSON.parse(saved);
-   return{
-    user:parsed.user||{name:"New User",location:""},
-    posts:Array.isArray(parsed.posts)?parsed.posts:samplePosts,
-    messages:Array.isArray(parsed.messages)?parsed.messages:[],
-    interests:Array.isArray(parsed.interests)?parsed.interests:[]
-   };
+/* BACKGROUND: stars fly slowly towards you, with a shooting star now and then */
+(function(){
+  const c = document.getElementById('space'), x = c.getContext('2d');
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  let W, H, stars = [], shot = null, wait = 90;
+  const star = () => ({x:Math.random()*2-1, y:Math.random()*2-1, z:Math.random()*.9+.1, blue:Math.random()<.3});
+  function size(){
+    W = c.clientWidth; H = c.clientHeight;
+    c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0);
+    stars = Array.from({length:Math.round(Math.min(420, W*H/2600))}, star);
+    if (reduce) draw();
   }
- }catch(e){console.error(e)}
- return{user:{name:"New User",location:""},posts:samplePosts,messages:[],interests:[]};
-}
+  function draw(){
+    x.fillStyle = '#000'; x.fillRect(0,0,W,H);
+    for (const s of stars){
+      if (!reduce) s.z -= .0009;
+      let px = W/2 + s.x/s.z*W*.35, py = H/2 + s.y/s.z*H*.35;
+      if (s.z <= .08 || px < 0 || px > W || py < 0 || py > H){
+        Object.assign(s, star()); s.z = Math.random()*.4+.6; continue;
+      }
+      x.globalAlpha = Math.min(1, 1.15 - s.z);
+      x.fillStyle = s.blue ? '#8fc2ff' : '#fff';
+      x.beginPath(); x.arc(px, py, .5 + (1-s.z)*1.7, 0, 7); x.fill();
+    }
+    x.globalAlpha = 1;
+    if (!reduce && !shot && --wait <= 0) shot = {x:Math.random()*W*.8+W*.2, y:Math.random()*H*.4, life:1};
+    if (shot){
+      const g = x.createLinearGradient(shot.x, shot.y, shot.x+130, shot.y-65);
+      g.addColorStop(0, `rgba(255,255,255,${shot.life})`); g.addColorStop(1,'rgba(255,255,255,0)');
+      x.strokeStyle = g; x.lineWidth = 2; x.beginPath(); x.moveTo(shot.x,shot.y); x.lineTo(shot.x+130,shot.y-65); x.stroke();
+      shot.x -= 9; shot.y += 4.5; shot.life -= .015;
+      if (shot.life <= 0){ shot = null; wait = 120 + Math.random()*200; }
+    }
+  }
+  addEventListener('resize', size); size();
+  if (!reduce) (function loop(){ draw(); requestAnimationFrame(loop); })();
+})();
 
-let data=loadData();
-let activeChatId=null;
-let showingMyPosts=false;
-let activeCategory="All";
+/* Login / Sign up opens loginsignup.html in a half-screen sheet from the bottom */
+(function(){
+  const sheet = document.getElementById('sheet'), auth = document.getElementById('auth');
+  const tabL = document.getElementById('tabLogin'), tabS = document.getElementById('tabSignup');
+  const form = document.getElementById('authForm'), nameIn = document.getElementById('fName');
+  const goBtn = document.getElementById('goBtn'), sw = document.getElementById('switchTxt'), pass = document.getElementById('fPass');
+  function mode(m){
+    const su = m === 'signup';
+    auth.classList.toggle('is-signup', su);
+    tabL.setAttribute('aria-selected', !su); tabS.setAttribute('aria-selected', su);
+    nameIn.required = su;
+    pass.autocomplete = su ? 'new-password' : 'current-password';
+    goBtn.textContent = su ? 'Create account' : 'Log in';
+    document.getElementById('authErr').textContent = '';
+    sw.innerHTML = su ? 'Already have an account? <button type="button" data-m="login">Log in</button>'
+                      : 'New here? <button type="button" data-m="signup">Create an account</button>';
+  }
+  tabL.onclick = () => mode('login'); tabS.onclick = () => mode('signup');
+  sw.addEventListener('click', e => { const m = e.target.dataset && e.target.dataset.m; if (m) mode(m); });
+  const err = document.getElementById('authErr');
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); err.textContent = '';
+    if (!window.gnAuth) { err.textContent = 'Sign-in is still loading. Check your internet and try again.'; return; }
+    const su = auth.classList.contains('is-signup'), label = goBtn.textContent;
+    goBtn.disabled = true; goBtn.textContent = 'Please wait…';
+    try {
+      const email = document.getElementById('fEmail').value.trim(), pw = pass.value;
+      if (su) await window.gnAuth.signup(nameIn.value.trim(), email, pw);
+      else await window.gnAuth.login(email, pw);
+      location.href = 'home.html';
+    } catch (ex) {
+      err.textContent = window.gnAuth.explain(ex);
+      goBtn.disabled = false; goBtn.textContent = label;
+    }
+  });
+  mode('login');
+  function open(){
+    document.body.classList.add('sheet-open');
+    sheet.setAttribute('aria-hidden','false');
+    setTimeout(() => document.getElementById('fEmail').focus({preventScroll:true}), 500);
+  }
+  function close(){
+    document.body.classList.remove('sheet-open');
+    sheet.setAttribute('aria-hidden','true');
+  }
+  document.querySelectorAll('a[href="loginsignup.html"]').forEach(a => {
+    a.addEventListener('click', e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;   // let "open in new tab" work
+      e.preventDefault(); open();
+    });
+  });
+  document.getElementById('scrim').addEventListener('click', close);
+  document.getElementById('sheetClose').addEventListener('click', close);
+  addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  addEventListener('message', e => { if (e.data === 'close-auth-sheet') close(); });
+})();
 
-function saveData(){localStorage.setItem(STORAGE_KEY,JSON.stringify(data))}
-function escapeHTML(value){
- return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[char]));
-}
-function initials(name){return String(name||"U").trim().split(/\s+/).slice(0,2).map(word=>word[0]||"").join("").toUpperCase()||"U"}
-function timeAgo(timestamp){
- const seconds=Math.floor((Date.now()-Number(timestamp||Date.now()))/1000);
- if(seconds<60)return"Just now";
- if(seconds<3600)return Math.floor(seconds/60)+" min ago";
- if(seconds<86400)return Math.floor(seconds/3600)+" hr ago";
- return Math.floor(seconds/86400)+" days ago";
-}
-function toast(message){
- const element=document.getElementById("toast");
- element.textContent=message;element.classList.add("show");
- clearTimeout(toast.timer);
- toast.timer=setTimeout(()=>element.classList.remove("show"),2400);
-}
-function openPostPage(){window.location.href="post.html"}
-function openGroupBuys(){window.location.href="group-buys.html"}
-function setCategory(category,button){
- activeCategory=category;
- document.querySelectorAll(".category-btn").forEach(btn=>btn.classList.remove("active"));
- button.classList.add("active");renderFeed();
-}
-function getField(post,names,fallback=""){
- for(const name of names){
-  if(post[name]!==undefined&&post[name]!==null&&post[name]!=="")return post[name];
- }
- return fallback;
-}
-
-/* DISCOUNT SLABS */
-function getDiscount(buyerCount){
- if(buyerCount>=50)return 17;
- if(buyerCount>=40)return 10;
- if(buyerCount>=10)return 5;
- return 0;
-}
-
-function renderFeed(){
- const feed=document.getElementById("feed");
- const query=document.getElementById("searchInput").value.trim().toLowerCase();
- let posts=[...data.posts].sort((a,b)=>(b.created||0)-(a.created||0));
-
- if(showingMyPosts)posts=posts.filter(post=>post.author===data.user.name);
-
- if(activeCategory==="Buyer"||activeCategory==="Dealer"){
-  posts=posts.filter(post=>post.type===activeCategory);
- }else if(activeCategory!=="All"){
-  posts=posts.filter(post=>String(post.category||"").toLowerCase()===activeCategory.toLowerCase());
- }
-
- if(query){
-  posts=posts.filter(post=>[
-   post.author,post.product,post.location,post.details,
-   post.category,post.targetPrice,post.unit
-  ].join(" ").toLowerCase().includes(query));
- }
-
- if(!posts.length){
-  feed.innerHTML=`<div class="empty-state"><h3>No posts found</h3><p>Try searching for another product or location.</p></div>`;
-  return;
- }
-
- feed.innerHTML=posts.map(post=>{
-  const isDealer=post.type==="Dealer";
-  const isOwn=post.author===data.user.name;
-  const price=getField(post,["targetPrice","price","startingPrice"],"Not specified");
-  const category=getField(post,["category"],"General");
-  const details=getField(post,["details","description","shortDescription"],"No additional details provided.");
-  const quantity=getField(post,["quantity","availableQuantity"],"");
-  const unit=getField(post,["unit","quantityUnit"],"units");
-  const interestedCount=Math.max(0,Number(post.interested)||0);
-  const discount=getDiscount(interestedCount);
-  const interested=data.interests.includes(post.id);
-
-  return`
-  <article class="post-card">
-   <div class="post-header">
-    <div class="author">
-     <div class="author-avatar">${escapeHTML(initials(post.author))}</div>
-     <div><div class="author-name">${escapeHTML(post.author)}</div><div class="author-time">${escapeHTML(timeAgo(post.created))}</div></div>
-    </div>
-    <span class="role-tag ${isDealer?"dealer":""}">${isDealer?"DEALER":"BUYER"}</span>
-   </div>
-
-   <div class="post-meta">
-    <span class="meta-text">${escapeHTML(category)}</span>
-    <span class="meta-dot">•</span>
-    <span class="meta-text">${escapeHTML(post.location||"Location not specified")}</span>
-   </div>
-
-   <h2 class="product-name">${escapeHTML(post.product||"Product not specified")}</h2>
-
-   <div class="info-grid">
-    <div class="info-box">
-     <span class="info-label">${isDealer?"Dealer Price":"Target Price"}</span>
-     <span class="info-value">${escapeHTML(price)}</span>
-    </div>
-
-    ${isDealer&&quantity?`
-    <div class="info-box">
-     <span class="info-label">Available Quantity</span>
-     <span class="info-value">${escapeHTML(quantity)} ${escapeHTML(unit)}</span>
-    </div>`:""}
-
-    <div class="info-box">
-     <span class="info-label">Interested Buyers</span>
-     <span class="info-value">${interestedCount}</span>
-    </div>
-
-    <div class="info-box">
-     <span class="info-label">Category</span>
-     <span class="info-value small">${escapeHTML(category)}</span>
-    </div>
-   </div>
-
-   ${isDealer?`
-   <div class="details-box">
-    <div class="details-heading">Bulk Purchase Discounts</div>
-    <div class="discount-grid">
-     <div class="discount-tier"><span>10+ buyers</span><strong>5% OFF</strong></div>
-     <div class="discount-tier"><span>40+ buyers</span><strong>10% OFF</strong></div>
-     <div class="discount-tier"><span>50+ buyers</span><strong>17% OFF</strong></div>
-    </div>
-    <div class="discount-current">
-     ${discount>0
-      ?`Current estimated discount: ${discount}% based on ${interestedCount} interested buyers.`
-      :"The discount starts when 10 buyers show interest."}
-     Final discount is subject to dealer confirmation.
-    </div>
-   </div>`:""}
-
-   <div class="details-box">
-    <div class="details-heading">Post Details</div>
-    <div class="details-text">${escapeHTML(details)}</div>
-   </div>
-
-   <div class="post-footer">
-    <span class="interest-count">${interestedCount} interested</span>
-    <div class="post-actions">
-     ${isOwn
-      ?`<button class="message-btn delete-btn" onclick="deletePost(${Number(post.id)})">Delete</button>`
-      :`<button class="message-btn" onclick="startConversation(${Number(post.id)})">Message</button>
-        <button class="interest-btn ${interested?"selected":""}" onclick="toggleInterest(${Number(post.id)})">${interested?"✓ Interested":"I'm interested"}</button>`}
-    </div>
-   </div>
-  </article>`;
- }).join("");
-}
-
-/* INTEREST */
-function toggleInterest(id){
- const post=data.posts.find(item=>item.id===id);
- if(!post)return;
- if(data.interests.includes(id)){
-  data.interests=data.interests.filter(item=>item!==id);
-  post.interested=Math.max(0,(Number(post.interested)||0)-1);
-  toast("Interest removed");
- }else{
-  data.interests.push(id);
-  post.interested=(Number(post.interested)||0)+1;
-  toast("Interest added");
- }
- saveData();renderFeed();renderProfile();
-}
-
-/* MESSAGES */
-function getConversation(postId){
- let conversation=data.messages.find(item=>item.postId===postId);
- if(!conversation){
-  const post=data.posts.find(item=>item.id===postId);
-  if(!post)return null;
-  conversation={id:Date.now(),postId,name:post.author,product:post.product,messages:[]};
-  data.messages.push(conversation);saveData();
- }
- return conversation;
-}
-function startConversation(postId){
- const conversation=getConversation(postId);
- if(!conversation)return;
- activeChatId=conversation.id;showPage("messages");renderChat();
-}
-function renderMessages(){
- const list=document.getElementById("messageList");
- document.getElementById("chatView").style.display="none";
- list.style.display="flex";
- if(!data.messages.length){
-  list.innerHTML=`<div class="empty-state"><h3>No conversations yet</h3><p>Message a buyer or dealer to start a conversation.</p></div>`;
-  return;
- }
- list.innerHTML=data.messages.map(conversation=>{
-  const last=conversation.messages[conversation.messages.length-1];
-  return`<div class="message-item" onclick="openChat(${Number(conversation.id)})">
-   <div class="author-avatar">${escapeHTML(initials(conversation.name))}</div>
-   <div class="message-details"><strong>${escapeHTML(conversation.name)}</strong><p>${escapeHTML(last?last.text:conversation.product)}</p></div>
-   <span class="message-arrow">›</span>
-  </div>`;
- }).join("");
-}
-function openChat(id){activeChatId=id;renderChat()}
-function renderChat(){
- const conversation=data.messages.find(item=>item.id===activeChatId);
- if(!conversation)return;
- document.getElementById("messageList").style.display="none";
- const chat=document.getElementById("chatView");chat.style.display="block";
- chat.innerHTML=`
- <button onclick="renderMessages()" style="border:0;background:#e7f6f6;color:#0789a5;padding:10px 13px;border-radius:9px;font-size:12px;font-weight:700;margin-bottom:12px">← Back to messages</button>
- <div class="chat-box">
-  <div class="chat-header">${escapeHTML(conversation.name)}<div style="font-size:11px;color:#879697;font-weight:500;margin-top:5px">${escapeHTML(conversation.product)}</div></div>
-  <div class="chat-messages" id="chatMessages">
-   ${conversation.messages.length?conversation.messages.map(message=>`<div class="chat-bubble ${message.sender==="me"?"mine":""}">${escapeHTML(message.text)}</div>`).join(""):`<div style="font-size:12px;color:#9ba8a9;text-align:center;margin:auto">Start the conversation</div>`}
-  </div>
-  <form class="chat-compose" onsubmit="sendMessage(event)">
-   <input id="chatInput" placeholder="Write a message..." required autocomplete="off">
-   <button class="interest-btn" type="submit">Send</button>
-  </form>
- </div>`;
- const messages=document.getElementById("chatMessages");messages.scrollTop=messages.scrollHeight;
-}
-function sendMessage(event){
- event.preventDefault();
- const input=document.getElementById("chatInput");
- const text=input.value.trim();if(!text)return;
- const conversation=data.messages.find(item=>item.id===activeChatId);
- if(!conversation)return;
- conversation.messages.push({sender:"me",text,created:Date.now()});
- saveData();renderChat();
-}
-
-/* PROFILE */
-function renderProfile(){
- document.getElementById("profileName").textContent=data.user.name;
- document.getElementById("profileAvatar").textContent=initials(data.user.name);
- document.getElementById("headerAvatar").textContent=initials(data.user.name);
- document.getElementById("headerLocation").textContent=data.user.location||"Set location";
- document.getElementById("profileMeta").textContent=data.user.location||"Location not set";
- document.getElementById("myPostCount").textContent=data.posts.filter(post=>post.author===data.user.name).length;
- document.getElementById("myInterestCount").textContent=data.interests.length;
- document.getElementById("myMessageCount").textContent=data.messages.length;
-}
-function editProfile(){
- document.getElementById("editName").value=data.user.name;
- document.getElementById("editLocation").value=data.user.location;
- document.getElementById("profileModal").classList.add("show");
-}
-function closeModal(id){document.getElementById(id).classList.remove("show")}
-document.getElementById("profileForm").addEventListener("submit",event=>{
- event.preventDefault();
- const oldName=data.user.name;
- const newName=document.getElementById("editName").value.trim();
- if(!newName)return;
- data.user.name=newName;
- data.user.location=document.getElementById("editLocation").value.trim();
- data.posts.forEach(post=>{if(post.author===oldName)post.author=newName});
- saveData();closeModal("profileModal");renderProfile();renderFeed();toast("Profile updated");
-});
-function showMyPosts(){
- showingMyPosts=true;activeCategory="All";
- document.querySelectorAll(".category-btn").forEach(btn=>btn.classList.remove("active"));
- document.querySelector(".category-btn").classList.add("active");
- document.getElementById("searchInput").value="";
- document.getElementById("homePage").classList.add("active");
- document.getElementById("messagesPage").classList.remove("active");
- document.getElementById("profilePage").classList.remove("active");
- document.querySelectorAll(".nav-btn").forEach(btn=>btn.classList.remove("active"));
- document.getElementById("navHome").classList.add("active");
- renderFeed();window.scrollTo({top:0,behavior:"smooth"});
-}
-function deletePost(id){
- if(!confirm("Delete this post?"))return;
- data.posts=data.posts.filter(post=>post.id!==id);
- saveData();renderFeed();renderProfile();toast("Post deleted");
-}
-function showPage(page){
- ["home","messages","profile"].forEach(name=>{
-  document.getElementById(name+"Page").classList.toggle("active",name===page);
- });
- document.querySelectorAll(".nav-btn").forEach(btn=>btn.classList.remove("active"));
- const nav={home:"navHome",messages:"navMessages",profile:"navProfile"}[page];
- if(nav)document.getElementById(nav).classList.add("active");
- if(page==="home"){showingMyPosts=false;renderFeed()}
- if(page==="messages")renderMessages();
- if(page==="profile")renderProfile();
- window.scrollTo({top:0,behavior:"smooth"});
-}
-document.querySelectorAll(".modal-overlay").forEach(overlay=>{
- overlay.addEventListener("click",event=>{
-  if(event.target===overlay)overlay.classList.remove("show");
- });
-});
-function initialize(){
- if(!Array.isArray(data.interests))data.interests=[];
- renderFeed();renderProfile();
-}
-initialize();
+/* Orbit labels sit on top of each ring */
+(function(){
+  const o = document.querySelector('.orbits');
+  [['Local',28],['Intercity',52],['Interstate',76],['International',100]].forEach(([t,p]) => {
+    const s = document.createElement('span'); s.className = 'rlabel'; s.textContent = t;
+    s.style.top = `calc(${50 - p/2}% - 9px)`; o.appendChild(s);
+  });
+})();
 </script>
 </body>
 </html>
