@@ -167,6 +167,24 @@ textarea {
   cursor: not-allowed;
 }
 
+.auth-box, .checking {
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #F7FAFB;
+}
+
+.checking { color: var(--muted); font-size: 15px; }
+.auth-box { display: none; }
+.auth-box h2 { font-size: 20px; margin-bottom: 8px; color: #17252B; }
+.auth-box > p { font-size: 14px; color: var(--muted); margin-bottom: 22px; line-height: 1.5; }
+.signup-only { display: none; }
+.is-signup .signup-only { display: block; }
+.form-error { min-height: 18px; margin: -10px 0 12px; font-size: 13px; font-weight: 700; color: #B3382C; }
+.auth-switch { margin-top: 16px; font-size: 14px; color: var(--muted); text-align: center; }
+.auth-switch button { border: 0; background: none; color: var(--blue-dark); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.publish:disabled { cursor: wait; }
+
 @media(max-width: 600px) {
   header {
     padding: 0 20px;
@@ -203,7 +221,31 @@ textarea {
     <p>Tell people what you're looking to buy. Connect with others and make group buying easier.</p>
   </div>
 
-  <form id="postForm">
+  <div class="checking" id="checking">Checking your login...</div>
+
+  <div class="auth-box" id="authBox">
+    <h2 id="authTitle">Log in to post</h2>
+    <p>You need a free account so people know who posted and can reach you. Browsing posts never needs one.</p>
+    <form id="authForm">
+      <div class="field signup-only">
+        <label for="authName">Your name *</label>
+        <input type="text" id="authName" autocomplete="name">
+      </div>
+      <div class="field">
+        <label for="authEmail">Email *</label>
+        <input type="email" id="authEmail" required autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="authPass">Password *</label>
+        <input type="password" id="authPass" required minlength="6" autocomplete="current-password">
+      </div>
+      <p class="form-error" id="authErr" role="alert"></p>
+      <button type="submit" class="publish" id="authGo">Log in</button>
+    </form>
+    <p class="auth-switch" id="authSwitch"></p>
+  </div>
+
+  <form id="postForm" style="display:none">
 
     <div class="field">
       <label for="category">Product Category *</label>
@@ -308,20 +350,61 @@ textarea {
 
 </main>
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getDatabase, ref, get, push, set, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBcLX7dcMjK3CWrmWydS0KBMurNArcAK6g",
+  authDomain: "ai-atricle-hackathon-project.firebaseapp.com",
+  databaseURL: "https://ai-atricle-hackathon-project-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ai-atricle-hackathon-project",
+  storageBucket: "ai-atricle-hackathon-project.firebasestorage.app",
+  messagingSenderId: "428626180691",
+  appId: "1:428626180691:web:f5cc880da51882bb4464a6",
+  measurementId: "G-CEM4SLJDZ9"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
+
 const form = document.getElementById("postForm");
 const publishBtn = document.getElementById("publishBtn");
+const authBox = document.getElementById("authBox");
+const checking = document.getElementById("checking");
+let user = null;
+let profile = {};
 
-form.addEventListener("submit", function(event) {
+/* ---------- who is logged in? ---------- */
+onAuthStateChanged(auth, async current => {
+  user = current;
+  checking.style.display = "none";
+  authBox.style.display = current ? "none" : "block";
+  form.style.display = current ? "block" : "none";
+  profile = {};
+  if (current) {
+    try {
+      const snap = await get(ref(db, "users/" + current.uid));
+      profile = snap.val() || {};
+      const loc = document.getElementById("location");
+      if (!loc.value && profile.location) loc.value = profile.location;   // save typing
+    } catch (e) { console.error(e); }
+  }
+});
+
+/* ---------- publish ---------- */
+form.addEventListener("submit", async function (event) {
   event.preventDefault();
+  if (!user) return;
 
   const category = document.getElementById("category").value.trim();
   const product = document.getElementById("product").value.trim();
   const location = document.getElementById("location").value.trim();
-  const targetPrice = Number(document.getElementById("price").value);
+  const priceNumber = Number(document.getElementById("price").value);
   const details = document.getElementById("details").value.trim();
 
-  if (!category || !product || !location || !details || targetPrice <= 0) {
+  if (!category || !product || !location || !details || !(priceNumber > 0)) {
     alert("Please fill in all required fields.");
     return;
   }
@@ -330,41 +413,92 @@ form.addEventListener("submit", function(event) {
   publishBtn.textContent = "Publishing...";
 
   try {
-    let data = {};
-
-    try {
-      data = JSON.parse(localStorage.getItem("gonetwork_home_v1")) || {};
-    } catch (error) {
-      data = {};
-    }
-
-    if (!Array.isArray(data.posts)) data.posts = [];
-
-    const post = {
-      id: "post_" + Date.now(),
+    const author = profile.name || user.displayName || (user.email ? user.email.split("@")[0] : "GoNetwork User");
+    const postRef = push(ref(db, "posts"));
+    await set(postRef, {
+      uid: user.uid,
       type: "Buyer",
+      author: author,
       category: category,
-      author: data.user?.name || "GoNetwork User",
       product: product,
       location: location,
       details: details,
-      targetPrice: targetPrice,
-      interested: 0,
-      created: new Date().toISOString()
-    };
-
-    data.posts.unshift(post);
-
-    localStorage.setItem("gonetwork_home_v1", JSON.stringify(data));
-
+      targetPrice: "₹" + priceNumber.toLocaleString("en-IN"),
+      targetPriceValue: priceNumber,
+      created: Date.now()
+    });
     alert("Your post has been published!");
     window.location.href = "home.html";
-
   } catch (error) {
-    alert("Could not publish your post. Please try again.");
+    console.error(error);
+    alert("Could not publish your post. Please check your internet and try again.");
     publishBtn.disabled = false;
     publishBtn.textContent = "Publish Post";
   }
+});
+
+/* ---------- login / sign up (shown only to guests) ---------- */
+const authForm = document.getElementById("authForm");
+const authErr = document.getElementById("authErr");
+const authGo = document.getElementById("authGo");
+let mode = "login";
+
+const authMessages = {
+  "auth/email-already-in-use": "This email already has an account. Try logging in.",
+  "auth/invalid-email": "That email address does not look right.",
+  "auth/weak-password": "Password is too weak. Use at least 6 characters.",
+  "auth/invalid-credential": "Wrong email or password.",
+  "auth/user-not-found": "No account with this email. Try signing up.",
+  "auth/wrong-password": "Wrong email or password.",
+  "auth/too-many-requests": "Too many tries. Please wait a bit and try again.",
+  "auth/network-request-failed": "Network problem. Check your internet and try again.",
+  "auth/operation-not-allowed": "Email sign-in is not turned on in Firebase yet.",
+  "auth/unauthorized-domain": "This website address is not allowed in Firebase yet."
+};
+
+function setMode(m) {
+  mode = m;
+  const signup = m === "signup";
+  authForm.classList.toggle("is-signup", signup);
+  document.getElementById("authName").required = signup;
+  document.getElementById("authTitle").textContent = signup ? "Create an account to post" : "Log in to post";
+  authGo.textContent = signup ? "Create account" : "Log in";
+  authErr.textContent = "";
+  document.getElementById("authSwitch").innerHTML = signup
+    ? 'Already have an account? <button type="button" data-m="login">Log in</button>'
+    : 'New here? <button type="button" data-m="signup">Create an account</button>';
+}
+document.getElementById("authSwitch").addEventListener("click", e => {
+  const m = e.target.dataset && e.target.dataset.m;
+  if (m) setMode(m);
+});
+setMode("login");
+
+authForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  authErr.textContent = "";
+  const label = authGo.textContent;
+  authGo.disabled = true;
+  authGo.textContent = "Please wait…";
+  try {
+    const email = document.getElementById("authEmail").value.trim();
+    const password = document.getElementById("authPass").value;
+    if (mode === "signup") {
+      const name = document.getElementById("authName").value.trim();
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      try {
+        await updateProfile(cred.user, { displayName: name });
+        await update(ref(db, "users/" + cred.user.uid), { name, email });
+      } catch (e) { console.error(e); }
+    } else {
+      await signInWithEmailAndPassword(auth, email, password);
+    }
+    // onAuthStateChanged now swaps the login box for the post form
+  } catch (e) {
+    authErr.textContent = authMessages[e && e.code] || "Something went wrong. Please try again.";
+    authGo.textContent = label;
+  }
+  authGo.disabled = false;
 });
 </script>
 
