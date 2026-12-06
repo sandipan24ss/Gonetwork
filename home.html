@@ -289,6 +289,23 @@ button{cursor:pointer}
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
+/* PROFILE DETAILS + AUTH */
+.profile-details{margin-top:22px;text-align:left;border-top:1px solid #edf1f0}
+.pd-row{display:flex;justify-content:space-between;gap:14px;padding:13px 2px;border-bottom:1px solid #edf1f0;font-size:13px}
+.pd-row span:first-child{color:#879697;font-weight:600;flex-shrink:0}
+.pd-row span:last-child{font-weight:700;color:#20383d;text-align:right;overflow-wrap:anywhere}
+.pd-row span.empty{color:#a2adae;font-weight:500}
+.logout-link{color:#a45b5b!important}
+.signup-only{display:none}
+.is-signup .signup-only{display:block}
+.form-error{min-height:18px;margin:-6px 0 10px;font-size:12px;font-weight:600;color:#b3382c}
+.auth-note{font-size:12px;color:#879697;margin:-8px 0 16px;line-height:1.5}
+.auth-note:empty{display:none}
+.auth-switch{margin-top:14px;font-size:12px;color:#879697;text-align:center}
+.auth-switch button{border:0;background:none;color:#0789a5;font-weight:800;text-decoration:underline}
+button:disabled{opacity:.6;cursor:wait}
+.modal{max-height:92vh;overflow-y:auto}
+
 @media(max-width:480px){
   .header{height:76px;padding:0 14px}
   .brand{font-size:21px;gap:9px}
@@ -327,9 +344,9 @@ button{cursor:pointer}
   <div class="header-right">
     <div class="location-chip">
       <span>⌖</span>
-      <span id="headerLocation">Set location</span>
+      <span id="headerLocation">Guest</span>
     </div>
-    <button class="avatar" id="headerAvatar" onclick="showPage('profile')">U</button>
+    <button class="avatar" id="headerAvatar" onclick="showPage('profile')">?</button>
   </div>
 </header>
 
@@ -375,28 +392,43 @@ button{cursor:pointer}
     <p>Your account</p>
   </div>
   <div class="profile-area">
-    <div class="profile-card">
-      <div class="profile-avatar" id="profileAvatar">U</div>
-      <h2 id="profileName">Your Name</h2>
-      <p id="profileMeta">Location not set</p>
-      <div class="profile-stats">
-        <div class="stat"><strong id="myPostCount">0</strong><span>Posts</span></div>
-        <div class="stat"><strong id="myInterestCount">0</strong><span>Interests</span></div>
-        <div class="stat"><strong id="myMessageCount">0</strong><span>Chats</span></div>
+
+    <div id="profileGuest" class="profile-card">
+      <div class="profile-avatar">?</div>
+      <h2>You're browsing as a guest</h2>
+      <p>Log in or sign up to set up your profile, post, message and show interest.</p>
+      <button class="interest-btn" style="margin-top:20px;padding:14px 26px" onclick="openAuth()">Log in / Sign up</button>
+    </div>
+
+    <div id="profileUser" style="display:none">
+      <div class="profile-card">
+        <div class="profile-avatar" id="profileAvatar">U</div>
+        <h2 id="profileName">Your Name</h2>
+        <p id="profileMeta">Individual buyer</p>
+        <div class="profile-stats">
+          <div class="stat"><strong id="myPostCount">0</strong><span>Posts</span></div>
+          <div class="stat"><strong id="myInterestCount">0</strong><span>Interests</span></div>
+          <div class="stat"><strong id="myMessageCount">0</strong><span>Chats</span></div>
+        </div>
+        <div class="profile-details" id="profileDetails"></div>
+      </div>
+
+      <div class="profile-options">
+        <a href="javascript:void(0)" onclick="editProfile()" class="profile-option">
+          <span>Edit profile</span><span>›</span>
+        </a>
+        <a href="javascript:void(0)" onclick="showMyPosts()" class="profile-option">
+          <span>My posts</span><span>›</span>
+        </a>
+        <a href="deler.html" class="profile-option">
+          <span class="dealer-link">Register yourself as a dealer</span><span>›</span>
+        </a>
+        <a href="javascript:void(0)" onclick="logout()" class="profile-option">
+          <span class="logout-link">Log out</span><span>›</span>
+        </a>
       </div>
     </div>
 
-    <div class="profile-options">
-      <a href="deler.html" class="profile-option">
-        <span class="dealer-link">Register yourself as a dealer</span><span>›</span>
-      </a>
-      <a href="javascript:void(0)" onclick="editProfile()" class="profile-option">
-        <span>Edit profile</span><span>›</span>
-      </a>
-      <a href="javascript:void(0)" onclick="showMyPosts()" class="profile-option">
-        <span>My posts</span><span>›</span>
-      </a>
-    </div>
   </div>
 </section>
 
@@ -430,120 +462,105 @@ button{cursor:pointer}
     <form id="profileForm">
       <div class="form-group">
         <label>Your name</label>
-        <input class="form-control" id="editName" required>
+        <input class="form-control" id="editName" required autocomplete="name">
       </div>
       <div class="form-group">
-        <label>Your location</label>
-        <input class="form-control" id="editLocation" required>
+        <label>Phone number</label>
+        <input class="form-control" id="editPhone" type="tel" required inputmode="tel" autocomplete="tel">
+      </div>
+      <div class="form-group">
+        <label>Business name <span style="font-weight:500;color:#879697">(optional)</span></label>
+        <input class="form-control" id="editBusiness" autocomplete="organization">
+      </div>
+      <div class="form-group">
+        <label>Location</label>
+        <input class="form-control" id="editLocation" required placeholder="City, State" autocomplete="address-level2">
       </div>
       <button class="interest-btn" style="width:100%" type="submit">Save changes</button>
     </form>
   </div>
 </div>
 
+<div class="modal-overlay" id="authModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="authTitle">Log in</h2>
+      <button class="close-btn" onclick="closeModal('authModal')" aria-label="Close">×</button>
+    </div>
+    <p class="auth-note" id="authNote"></p>
+    <form id="authForm">
+      <div class="form-group signup-only">
+        <label>Your name</label>
+        <input class="form-control" id="authName" autocomplete="name">
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input class="form-control" id="authEmail" type="email" required autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input class="form-control" id="authPass" type="password" required minlength="6" autocomplete="current-password">
+      </div>
+      <p class="form-error" id="authErr" role="alert"></p>
+      <button class="interest-btn" style="width:100%" type="submit" id="authGo">Log in</button>
+    </form>
+    <p class="auth-switch" id="authSwitch"></p>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
-<script>
-const STORAGE_KEY="gonetwork_home_v1";
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getDatabase, ref, onValue, set, update, remove, query, orderByChild, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-const samplePosts=[
-{
- id:1,type:"Buyer",category:"Electronics",
- author:"Rahul Das",product:"iPhone 16 Pro",
- location:"Siliguri, West Bengal",
- details:"Looking for people interested in purchasing the same model. Hoping to negotiate a better group price.",
- targetPrice:"₹95,000",interested:4,created:Date.now()-21600000
-},
-{
- id:2,type:"Dealer",category:"Electronics",
- author:"Sharma Electronics",product:"Samsung Galaxy S Series",
- location:"Siliguri, West Bengal",
- details:"Group discounts available on selected smartphone models. Contact us to discuss available offers.",
- targetPrice:"₹55,000",quantity:"10",unit:"units",
- offerType:"Group discount",interested:8,created:Date.now()-28800000
-},
-{
- id:3,type:"Buyer",category:"Cars",
- author:"Ananya Roy",product:"Tata Nexon",
- location:"Jalpaiguri, West Bengal",
- details:"Searching for other people planning to purchase a Tata Nexon. Interested in negotiating a group deal.",
- targetPrice:"₹9,00,000",interested:7,created:Date.now()-36000000
-},
-{
- id:4,type:"Buyer",category:"Other",
- author:"Sourav Dey",product:"Royal Enfield Classic 350",
- location:"Malbazar, West Bengal",
- details:"I am planning to buy a Classic 350 and looking for other interested buyers nearby.",
- targetPrice:"₹1,90,000",interested:5,created:Date.now()-43200000
-},
-{
- id:5,type:"Dealer",category:"Cars",
- author:"North Bengal Motors",product:"Maruti Suzuki Fronx",
- location:"Siliguri, West Bengal",
- details:"We welcome group enquiries for selected car models. Special pricing may be available depending on group size.",
- targetPrice:"Contact for price",quantity:"5",unit:"cars",
- offerType:"Bulk offer",interested:9,created:Date.now()-50400000
-},
-{
- id:6,type:"Buyer",category:"Electronics",
- author:"Priya Sharma",product:"LG 1.5 Ton AC",
- location:"Alipurduar, West Bengal",
- details:"Looking for buyers who want to purchase the same AC model. Hoping to get a better price through combined demand.",
- targetPrice:"₹38,000",interested:6,created:Date.now()-57600000
-},
-{
- id:7,type:"Dealer",category:"Furniture",
- author:"City Furniture House",product:"Wooden Bedroom Furniture Set",
- location:"Jalpaiguri, West Bengal",
- details:"Bulk orders for furniture are welcome. We can discuss customised group pricing.",
- targetPrice:"₹45,000",quantity:"10",unit:"sets",
- offerType:"Bulk pricing",interested:11,created:Date.now()-64800000
-},
-{
- id:8,type:"Buyer",category:"Electronics",
- author:"Ritwik Paul",product:"Sony Bravia 55-inch TV",
- location:"Dhupguri, West Bengal",
- details:"Want to find other buyers interested in this television model before placing an order.",
- targetPrice:"₹65,000",interested:3,created:Date.now()-72000000
-}
-];
+const firebaseConfig = {
+  apiKey: "AIzaSyBcLX7dcMjK3CWrmWydS0KBMurNArcAK6g",
+  authDomain: "ai-atricle-hackathon-project.firebaseapp.com",
+  databaseURL: "https://ai-atricle-hackathon-project-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ai-atricle-hackathon-project",
+  storageBucket: "ai-atricle-hackathon-project.firebasestorage.app",
+  messagingSenderId: "428626180691",
+  appId: "1:428626180691:web:f5cc880da51882bb4464a6",
+  measurementId: "G-CEM4SLJDZ9"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
 
-function loadData(){
+/* ---------- STATE ---------- */
+const MSG_KEY = "gonetwork_messages_v1";   // chats stay on this device for now
+let posts = [];            // latest posts from Firebase
+let postsLoaded = false;
+let postsError = "";
+let user = null;           // Firebase user, or null for guests
+let profile = {};          // /users/{uid}
+let messages = loadMessages();
+let activeChatId = null;
+let showingMyPosts = false;
+let activeCategory = "All";
+
+function loadMessages(){
  try{
-  const saved=localStorage.getItem(STORAGE_KEY);
-  if(saved){
-   const parsed=JSON.parse(saved);
-   return {
-    user:parsed.user||{name:"New User",location:""},
-    posts:Array.isArray(parsed.posts)?parsed.posts:samplePosts,
-    messages:Array.isArray(parsed.messages)?parsed.messages:[],
-    interests:Array.isArray(parsed.interests)?parsed.interests:[]
-   };
-  }
- }catch(e){console.error(e)}
- return {user:{name:"New User",location:""},posts:samplePosts,messages:[],interests:[]};
+  const saved = JSON.parse(localStorage.getItem(MSG_KEY) || "[]");
+  return Array.isArray(saved) ? saved : [];
+ }catch(e){ return []; }
+}
+function saveMessages(){
+ try{ localStorage.setItem(MSG_KEY, JSON.stringify(messages)); }catch(e){}
 }
 
-let data=loadData();
-let activeChatId=null;
-let showingMyPosts=false;
-let activeCategory="All";
-
-function saveData(){
- localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
-}
-
+/* ---------- HELPERS ---------- */
 function escapeHTML(value){
  return String(value??"").replace(/[&<>"']/g,char=>({
   "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
  })[char]);
 }
-
 function initials(name){
  return String(name||"U").trim().split(/\s+/).slice(0,2)
  .map(word=>word[0]||"").join("").toUpperCase()||"U";
 }
-
 function timeAgo(timestamp){
  const seconds=Math.floor((Date.now()-Number(timestamp||Date.now()))/1000);
  if(seconds<60)return "Just now";
@@ -551,13 +568,33 @@ function timeAgo(timestamp){
  if(seconds<86400)return Math.floor(seconds/3600)+" hr ago";
  return Math.floor(seconds/86400)+" days ago";
 }
-
 function toast(message){
  const element=document.getElementById("toast");
  element.textContent=message;
  element.classList.add("show");
  clearTimeout(toast.timer);
- toast.timer=setTimeout(()=>element.classList.remove("show"),2400);
+ toast.timer=setTimeout(()=>element.classList.remove("show"),2600);
+}
+function myName(){
+ if(!user)return "Guest";
+ return profile.name||user.displayName||(user.email?user.email.split("@")[0]:"User");
+}
+function interestCount(post){
+ return post.interests&&typeof post.interests==="object"?Object.keys(post.interests).length:0;
+}
+function isInterested(post){
+ return !!(user&&post.interests&&post.interests[user.uid]);
+}
+function isOwn(post){
+ return !!(user&&post.uid&&post.uid===user.uid);
+}
+function getField(post,names,fallback=""){
+ for(const name of names){
+  if(post[name]!==undefined&&post[name]!==null&&post[name]!==""){
+   return post[name];
+  }
+ }
+ return fallback;
 }
 
 function openPostPage(){window.location.href="post.html"}
@@ -570,56 +607,104 @@ function setCategory(category,button){
  renderFeed();
 }
 
-function getField(post,names,fallback=""){
- for(const name of names){
-  if(post[name]!==undefined&&post[name]!==null&&post[name]!==""){
-   return post[name];
-  }
+/* ---------- FIREBASE: POSTS (live, newest first) ---------- */
+onValue(
+ query(ref(db,"posts"),orderByChild("created"),limitToLast(100)),
+ snapshot=>{
+  const list=[];
+  snapshot.forEach(child=>{
+   const value=child.val();
+   if(value&&typeof value==="object")list.push({...value,id:child.key});
+  });
+  posts=list;
+  postsLoaded=true;
+  postsError="";
+  renderFeed();
+  renderProfile();
+ },
+ error=>{
+  console.error(error);
+  postsLoaded=true;
+  postsError=error&&error.code?error.code:"error";
+  renderFeed();
  }
- return fallback;
-}
+);
 
+/* ---------- FIREBASE: LOGIN STATE + PROFILE ---------- */
+let stopProfileListener=null;
+onAuthStateChanged(auth,current=>{
+ user=current;
+ profile={};
+ if(stopProfileListener){stopProfileListener();stopProfileListener=null;}
+ if(current){
+  stopProfileListener=onValue(ref(db,"users/"+current.uid),snapshot=>{
+   profile=snapshot.val()||{};
+   renderProfile();
+   renderFeed();
+  },error=>console.error(error));
+ }else{
+  showingMyPosts=false;
+ }
+ renderProfile();
+ renderFeed();
+});
+
+/* ---------- FEED ---------- */
 function renderFeed(){
  const feed=document.getElementById("feed");
  const query=document.getElementById("searchInput").value.trim().toLowerCase();
 
- let posts=[...data.posts].sort((a,b)=>(b.created||0)-(a.created||0));
+ if(!postsLoaded){
+  feed.innerHTML=`<div class="empty-state"><h3>Loading posts…</h3><p>Getting the latest posts for you.</p></div>`;
+  return;
+ }
+ if(postsError){
+  const denied=postsError.toLowerCase().includes("permission");
+  feed.innerHTML=`<div class="empty-state"><h3>Couldn't load posts</h3><p>${denied
+   ?"The database is not allowing reads yet. Check the Firebase database rules."
+   :"Check your internet connection and refresh the page."}</p></div>`;
+  return;
+ }
+
+ let list=[...posts].sort((a,b)=>(b.created||0)-(a.created||0));
 
  if(showingMyPosts){
-  posts=posts.filter(post=>post.author===data.user.name);
+  list=list.filter(isOwn);
  }
 
  if(activeCategory==="Buyer"||activeCategory==="Dealer"){
-  posts=posts.filter(post=>post.type===activeCategory);
+  list=list.filter(post=>post.type===activeCategory);
  }else if(activeCategory!=="All"){
-  posts=posts.filter(post=>String(post.category||"").toLowerCase()===activeCategory.toLowerCase());
+  list=list.filter(post=>String(post.category||"").toLowerCase()===activeCategory.toLowerCase());
  }
 
  if(query){
-  posts=posts.filter(post=>[
+  list=list.filter(post=>[
    post.author,post.product,post.location,post.details,
    post.category,post.targetPrice,post.unit
   ].join(" ").toLowerCase().includes(query));
  }
 
- if(!posts.length){
+ if(!list.length){
+  const nothingYet=!posts.length&&!query&&activeCategory==="All"&&!showingMyPosts;
   feed.innerHTML=`
    <div class="empty-state">
-    <h3>No posts found</h3>
-    <p>Try searching for another product or location.</p>
+    <h3>${nothingYet?"No posts yet":showingMyPosts&&!query?"You haven't posted yet":"No posts found"}</h3>
+    <p>${nothingYet?"New posts will show up here as soon as someone creates one.":showingMyPosts&&!query?"Tap Create Post to share what you want to buy.":"Try searching for another product or location."}</p>
    </div>`;
   return;
  }
 
- feed.innerHTML=posts.map(post=>{
+ feed.innerHTML=list.map(post=>{
   const isDealer=post.type==="Dealer";
-  const isOwn=post.author===data.user.name;
+  const own=isOwn(post);
+  const id=escapeHTML(post.id);
   const price=getField(post,["targetPrice","price","startingPrice"],"Not specified");
   const category=getField(post,["category"],"General");
   const details=getField(post,["details","description","shortDescription"],"No additional details provided.");
   const offerType=getField(post,["offerType"],"");
-  const interested=data.interests.includes(post.id);
-  const count=Number(post.interested)||0;
+  const interested=isInterested(post);
+  const count=interestCount(post);
 
   // Only dealer posts display quantity and unit.
   const quantity=getField(post,["quantity","availableQuantity"],"Not specified");
@@ -631,7 +716,7 @@ function renderFeed(){
     <div class="author">
      <div class="author-avatar">${escapeHTML(initials(post.author))}</div>
      <div>
-      <div class="author-name">${escapeHTML(post.author)}</div>
+      <div class="author-name">${escapeHTML(post.author||"GoNetwork user")}</div>
       <div class="author-time">${escapeHTML(timeAgo(post.created))}</div>
      </div>
     </div>
@@ -680,52 +765,67 @@ function renderFeed(){
    <div class="post-footer">
     <span class="interest-count">${count} interested</span>
     <div class="post-actions">
-     ${isOwn
-      ?`<button class="message-btn delete-btn" onclick="deletePost(${Number(post.id)})">Delete</button>`
-      :`<button class="message-btn" onclick="startConversation(${Number(post.id)})">Message</button>
-        <button class="interest-btn ${interested?"selected":""}" onclick="toggleInterest(${Number(post.id)})">${interested?"✓ Interested":"I'm interested"}</button>`}
+     ${own
+      ?`<button class="message-btn delete-btn" onclick="deletePost('${id}')">Delete</button>`
+      :`<button class="message-btn" onclick="startConversation('${id}')">Message</button>
+        <button class="interest-btn ${interested?"selected":""}" onclick="toggleInterest('${id}')">${interested?"✓ Interested":"I'm interested"}</button>`}
     </div>
    </div>
   </article>`;
  }).join("");
 }
 
-/* INTEREST */
-function toggleInterest(id){
- const post=data.posts.find(item=>item.id===id);
+/* ---------- INTEREST (saved in Firebase, needs login) ---------- */
+async function toggleInterest(id){
+ const post=posts.find(item=>item.id===id);
  if(!post)return;
-
- if(data.interests.includes(id)){
-  data.interests=data.interests.filter(item=>item!==id);
-  post.interested=Math.max(0,(Number(post.interested)||0)-1);
-  toast("Interest removed");
- }else{
-  data.interests.push(id);
-  post.interested=(Number(post.interested)||0)+1;
-  toast("Interest added");
+ if(!user){openAuth("Log in to show interest in a post.");return;}
+ const path=`posts/${id}/interests/${user.uid}`;
+ try{
+  if(isInterested(post)){
+   await remove(ref(db,path));
+   toast("Interest removed");
+  }else{
+   await set(ref(db,path),true);
+   toast("Interest added");
+  }
+ }catch(e){
+  console.error(e);
+  toast("Couldn't save. Please try again.");
  }
- saveData();
- renderFeed();
- renderProfile();
 }
 
-/* MESSAGES */
+async function deletePost(id){
+ const post=posts.find(item=>item.id===id);
+ if(!post||!isOwn(post))return;
+ if(!confirm("Delete this post?"))return;
+ try{
+  await remove(ref(db,"posts/"+id));
+  toast("Post deleted");
+ }catch(e){
+  console.error(e);
+  toast("Couldn't delete. Please try again.");
+ }
+}
+
+/* ---------- MESSAGES (kept on this device for now) ---------- */
 function getConversation(postId){
- let conversation=data.messages.find(item=>item.postId===postId);
+ let conversation=messages.find(item=>item.postId===postId);
  if(!conversation){
-  const post=data.posts.find(item=>item.id===postId);
+  const post=posts.find(item=>item.id===postId);
   if(!post)return null;
   conversation={
-   id:Date.now(),postId,name:post.author,
+   id:Date.now(),postId,name:post.author||"GoNetwork user",
    product:post.product,messages:[]
   };
-  data.messages.push(conversation);
-  saveData();
+  messages.push(conversation);
+  saveMessages();
  }
  return conversation;
 }
 
 function startConversation(postId){
+ if(!user){openAuth("Log in to message this person.");return;}
  const conversation=getConversation(postId);
  if(!conversation)return;
  activeChatId=conversation.id;
@@ -738,7 +838,7 @@ function renderMessages(){
  document.getElementById("chatView").style.display="none";
  list.style.display="flex";
 
- if(!data.messages.length){
+ if(!messages.length){
   list.innerHTML=`
    <div class="empty-state">
     <h3>No conversations yet</h3>
@@ -747,7 +847,7 @@ function renderMessages(){
   return;
  }
 
- list.innerHTML=data.messages.map(conversation=>{
+ list.innerHTML=messages.map(conversation=>{
   const last=conversation.messages[conversation.messages.length-1];
   return `
    <div class="message-item" onclick="openChat(${Number(conversation.id)})">
@@ -767,7 +867,7 @@ function openChat(id){
 }
 
 function renderChat(){
- const conversation=data.messages.find(item=>item.id===activeChatId);
+ const conversation=messages.find(item=>item.id===activeChatId);
  if(!conversation)return;
 
  document.getElementById("messageList").style.display="none";
@@ -792,8 +892,8 @@ function renderChat(){
    </form>
   </div>`;
 
- const messages=document.getElementById("chatMessages");
- messages.scrollTop=messages.scrollHeight;
+ const box=document.getElementById("chatMessages");
+ box.scrollTop=box.scrollHeight;
 }
 
 function sendMessage(event){
@@ -802,31 +902,51 @@ function sendMessage(event){
  const text=input.value.trim();
  if(!text)return;
 
- const conversation=data.messages.find(item=>item.id===activeChatId);
+ const conversation=messages.find(item=>item.id===activeChatId);
  if(!conversation)return;
 
  conversation.messages.push({sender:"me",text,created:Date.now()});
- saveData();
+ saveMessages();
  renderChat();
 }
 
-/* PROFILE */
-function renderProfile(){
- document.getElementById("profileName").textContent=data.user.name;
- document.getElementById("profileAvatar").textContent=initials(data.user.name);
- document.getElementById("headerAvatar").textContent=initials(data.user.name);
- document.getElementById("headerLocation").textContent=data.user.location||"Set location";
- document.getElementById("profileMeta").textContent=data.user.location||"Location not set";
+/* ---------- PROFILE ---------- */
+function detailRow(label,value){
+ return `<div class="pd-row"><span>${label}</span><span class="${value?"":"empty"}">${value?escapeHTML(value):"Not added"}</span></div>`;
+}
 
- document.getElementById("myPostCount").textContent=
-  data.posts.filter(post=>post.author===data.user.name).length;
- document.getElementById("myInterestCount").textContent=data.interests.length;
- document.getElementById("myMessageCount").textContent=data.messages.length;
+function renderProfile(){
+ const loggedIn=!!user;
+ document.getElementById("profileGuest").style.display=loggedIn?"none":"block";
+ document.getElementById("profileUser").style.display=loggedIn?"block":"none";
+
+ const name=myName();
+ document.getElementById("headerAvatar").textContent=loggedIn?initials(name):"?";
+ document.getElementById("headerLocation").textContent=
+  loggedIn?(profile.location||"Set location"):"Guest";
+
+ if(!loggedIn)return;
+
+ document.getElementById("profileName").textContent=name;
+ document.getElementById("profileAvatar").textContent=initials(name);
+ document.getElementById("profileMeta").textContent=profile.business||"Individual buyer";
+ document.getElementById("profileDetails").innerHTML=
+  detailRow("Business name",profile.business)+
+  detailRow("Phone number",profile.phone)+
+  detailRow("Location",profile.location)+
+  detailRow("Email",user.email);
+
+ document.getElementById("myPostCount").textContent=posts.filter(isOwn).length;
+ document.getElementById("myInterestCount").textContent=posts.filter(isInterested).length;
+ document.getElementById("myMessageCount").textContent=messages.length;
 }
 
 function editProfile(){
- document.getElementById("editName").value=data.user.name;
- document.getElementById("editLocation").value=data.user.location;
+ if(!user){openAuth("Log in to set up your profile.");return;}
+ document.getElementById("editName").value=profile.name||user.displayName||"";
+ document.getElementById("editPhone").value=profile.phone||"";
+ document.getElementById("editBusiness").value=profile.business||"";
+ document.getElementById("editLocation").value=profile.location||"";
  document.getElementById("profileModal").classList.add("show");
 }
 
@@ -834,27 +954,34 @@ function closeModal(id){
  document.getElementById(id).classList.remove("show");
 }
 
-document.getElementById("profileForm").addEventListener("submit",event=>{
+document.getElementById("profileForm").addEventListener("submit",async event=>{
  event.preventDefault();
- const oldName=data.user.name;
- const newName=document.getElementById("editName").value.trim();
- if(!newName)return;
-
- data.user.name=newName;
- data.user.location=document.getElementById("editLocation").value.trim();
-
- data.posts.forEach(post=>{
-  if(post.author===oldName)post.author=newName;
- });
-
- saveData();
- closeModal("profileModal");
- renderProfile();
- renderFeed();
- toast("Profile updated");
+ if(!user)return;
+ const button=event.target.querySelector("button[type=submit]");
+ const values={
+  name:document.getElementById("editName").value.trim(),
+  phone:document.getElementById("editPhone").value.trim(),
+  business:document.getElementById("editBusiness").value.trim(),
+  location:document.getElementById("editLocation").value.trim(),
+  email:user.email||""
+ };
+ if(!values.name)return;
+ if(values.phone.replace(/\D/g,"").length<7||values.phone.replace(/\D/g,"").length>15){toast("Enter a valid phone number");return;}
+ button.disabled=true;
+ try{
+  await update(ref(db,"users/"+user.uid),values);
+  try{await updateProfile(user,{displayName:values.name});}catch(e){}
+  closeModal("profileModal");
+  toast("Profile saved");
+ }catch(e){
+  console.error(e);
+  toast("Couldn't save your profile. Please try again.");
+ }
+ button.disabled=false;
 });
 
 function showMyPosts(){
+ if(!user){openAuth("Log in to see your posts.");return;}
  showingMyPosts=true;
  activeCategory="All";
  document.querySelectorAll(".category-btn").forEach(btn=>btn.classList.remove("active"));
@@ -869,15 +996,91 @@ function showMyPosts(){
  window.scrollTo({top:0,behavior:"smooth"});
 }
 
-function deletePost(id){
- if(!confirm("Delete this post?"))return;
- data.posts=data.posts.filter(post=>post.id!==id);
- saveData();
- renderFeed();
- renderProfile();
- toast("Post deleted");
+async function logout(){
+ try{
+  await signOut(auth);
+  showPage("home");
+  toast("Logged out");
+ }catch(e){
+  toast("Couldn't log out. Please try again.");
+ }
 }
 
+/* ---------- LOGIN / SIGN UP ---------- */
+const authForm=document.getElementById("authForm");
+const authErr=document.getElementById("authErr");
+const authGo=document.getElementById("authGo");
+let authMode="login";
+
+const authMessages={
+ "auth/email-already-in-use":"This email already has an account. Try logging in.",
+ "auth/invalid-email":"That email address does not look right.",
+ "auth/weak-password":"Password is too weak. Use at least 6 characters.",
+ "auth/invalid-credential":"Wrong email or password.",
+ "auth/user-not-found":"No account with this email. Try signing up.",
+ "auth/wrong-password":"Wrong email or password.",
+ "auth/too-many-requests":"Too many tries. Please wait a bit and try again.",
+ "auth/network-request-failed":"Network problem. Check your internet and try again.",
+ "auth/operation-not-allowed":"Email sign-in is not turned on in Firebase yet.",
+ "auth/unauthorized-domain":"This website address is not allowed in Firebase yet."
+};
+
+function setAuthMode(mode){
+ authMode=mode;
+ const signup=mode==="signup";
+ authForm.classList.toggle("is-signup",signup);
+ document.getElementById("authName").required=signup;
+ document.getElementById("authPass").autocomplete=signup?"new-password":"current-password";
+ document.getElementById("authTitle").textContent=signup?"Create account":"Log in";
+ authGo.textContent=signup?"Create account":"Log in";
+ authErr.textContent="";
+ document.getElementById("authSwitch").innerHTML=signup
+  ?'Already have an account? <button type="button" data-m="login">Log in</button>'
+  :'New here? <button type="button" data-m="signup">Create an account</button>';
+}
+document.getElementById("authSwitch").addEventListener("click",event=>{
+ const mode=event.target.dataset&&event.target.dataset.m;
+ if(mode)setAuthMode(mode);
+});
+
+function openAuth(note){
+ setAuthMode("login");
+ document.getElementById("authNote").textContent=note||"";
+ document.getElementById("authModal").classList.add("show");
+}
+
+authForm.addEventListener("submit",async event=>{
+ event.preventDefault();
+ authErr.textContent="";
+ const signup=authMode==="signup";
+ const label=authGo.textContent;
+ authGo.disabled=true;
+ authGo.textContent="Please wait…";
+ try{
+  const email=document.getElementById("authEmail").value.trim();
+  const password=document.getElementById("authPass").value;
+  if(signup){
+   const name=document.getElementById("authName").value.trim();
+   const cred=await createUserWithEmailAndPassword(auth,email,password);
+   try{
+    await updateProfile(cred.user,{displayName:name});
+    await update(ref(db,"users/"+cred.user.uid),{name,email});
+   }catch(e){console.error(e);}
+   toast("Account created. Add your details in Profile.");
+  }else{
+   await signInWithEmailAndPassword(auth,email,password);
+   toast("Welcome back");
+  }
+  authForm.reset();
+  closeModal("authModal");
+ }catch(e){
+  authErr.textContent=authMessages[e&&e.code]||"Something went wrong. Please try again.";
+  authGo.textContent=label;
+ }
+ authGo.disabled=false;
+});
+
+/* ---------- PAGES ---------- */
 function showPage(page){
  ["home","messages","profile"].forEach(name=>{
   document.getElementById(name+"Page").classList.toggle("active",name===page);
@@ -900,13 +1103,20 @@ document.querySelectorAll(".modal-overlay").forEach(overlay=>{
   if(event.target===overlay)overlay.classList.remove("show");
  });
 });
+addEventListener("keydown",event=>{
+ if(event.key==="Escape")document.querySelectorAll(".modal-overlay.show").forEach(o=>o.classList.remove("show"));
+});
 
-function initialize(){
- if(!Array.isArray(data.interests))data.interests=[];
- renderFeed();
- renderProfile();
-}
-initialize();
+/* The page uses onclick="..." attributes, so these must be global */
+Object.assign(window,{
+ showPage,setCategory,renderFeed,openPostPage,openGroupBuys,
+ startConversation,toggleInterest,deletePost,openChat,renderMessages,
+ sendMessage,editProfile,closeModal,showMyPosts,openAuth,logout
+});
+
+setAuthMode("login");
+renderFeed();
+renderProfile();
 </script>
 </body>
 </html>
