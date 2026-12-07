@@ -236,7 +236,7 @@ const db = getDatabase(fbApp);
 /* Every change to data goes through the Python backend (/api/...), which checks everything.
    Pages only READ from Firebase directly. */
 // Address of your deployed backend (no slash at the end). "" = same site.
-const API_BASE = "https://YOUR-BACKEND.vercel.app";
+const API_BASE = "https://gonetwork-backend.vercel.app";
 async function api(path, body){
   const current = auth.currentUser;
   if (!current) throw new Error("Please log in first.");
