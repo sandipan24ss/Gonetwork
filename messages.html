@@ -217,7 +217,7 @@ body.in-chat .bottom-nav{display:none}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, get, push, update, onValue, query, orderByChild, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, get, onValue, query, orderByChild, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBcLX7dcMjK3CWrmWydS0KBMurNArcAK6g",
@@ -232,6 +232,30 @@ const firebaseConfig = {
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
 const db = getDatabase(fbApp);
+
+/* Every change to data goes through the Python backend (/api/...), which checks everything.
+   Pages only READ from Firebase directly. */
+// Address of your deployed backend (no slash at the end). "" = same site.
+const API_BASE = "https://YOUR-BACKEND.vercel.app";
+async function api(path, body){
+  const current = auth.currentUser;
+  if (!current) throw new Error("Please log in first.");
+  const token = await current.getIdToken();
+  let res;
+  try {
+    res = await fetch(API_BASE + "/api" + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify(body || {})
+    });
+  } catch (e) {
+    throw new Error("Can't reach the server. Check your internet and try again.");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
+  return data;
+}
+
 
 /* ---------- DATA MODEL ----------
    userChats/{myUid}/{chatId} = { withUid, withName, lastMessage, lastTime, unread, product }   <- my inbox (the index)
@@ -250,6 +274,7 @@ let stopInbox = null;
 let urlHandled = false;
 let loadedMessages = [];
 let sending = false;
+let markingRead = false;
 
 /* ---------- helpers ---------- */
 function esc(v){
@@ -413,8 +438,9 @@ function renderThread(){
 function markRead(){
   if (!current || !user) return;
   const entry = chats[current.id];
-  if (entry && entry.unread){
-    update(ref(db, `userChats/${user.uid}/${current.id}`), { unread: false }).catch(() => {});
+  if (entry && entry.unread && !markingRead){
+    markingRead = true;
+    api("/messages/read", { to: current.uid }).catch(() => {}).finally(() => { markingRead = false; });
   }
 }
 
@@ -426,29 +452,25 @@ $("composer").addEventListener("submit", async e => {
   if (!text || !current || !user || sending) return;
   sending = true;
 
-  const id = current.id, other = current.uid, me = user.uid, now = Date.now();
-  const key = push(ref(db, `chats/${id}/messages`)).key;
-  const msg = { from: me, text, created: now };
-  if (current.product) msg.re = current.product;           // tag the first message with the product it is about
-  const product = current.product || (chats[id] && chats[id].product) || "";
+  const other = current.uid, now = Date.now();
+  const key = "tmp" + now;                                  // placeholder until the live update arrives
+  const msg = { from: user.uid, text, created: now };
+  if (current.product) msg.re = current.product;           // shown while sending; the server sets the real tag
+  const postId = current.postId || null;
 
   input.value = ""; sendBtn.disabled = true;
   loadedMessages = [...loadedMessages, { ...msg, id: key, pending: true }];
   renderThread();
 
-  const updates = {};
-  updates[`chats/${id}/messages/${key}`] = msg;
-  updates[`userChats/${me}/${id}`] = { withUid: other, withName: current.name, lastMessage: text, lastTime: now, unread: false, product };
-  updates[`userChats/${other}/${id}`] = { withUid: me, withName: myName, lastMessage: text, lastTime: now, unread: true, product };
   try {
-    await update(ref(db), updates);
-    current.product = "";                                   // only the first message carries it
+    await api("/messages/send", { to: other, text, post: postId });
+    current.product = ""; current.postId = null;            // only the first message carries it
   } catch (err) {
     console.error(err);
     loadedMessages = loadedMessages.filter(m => m.id !== key);
     renderThread();
     input.value = text; sendBtn.disabled = false;
-    toast("Couldn't send. Please try again.");
+    toast(err.message);
   }
   sending = false;
   input.focus();
@@ -473,7 +495,7 @@ async function handleUrl(){
     } catch (e) { console.error(e); }
   }
   history.replaceState(null, "", "messages.html");
-  openChat({ id, uid: to, name: name || "GoNetwork user", product }, false);
+  openChat({ id, uid: to, name: name || "GoNetwork user", product, postId: postId || null }, false);
 }
 
 /* ---------- LOGIN STATE ---------- */
@@ -553,7 +575,7 @@ authForm.addEventListener("submit", async e => {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       try {
         await updateProfile(cred.user, { displayName: name });
-        await update(ref(db, "users/" + cred.user.uid), { name, email });
+        await api("/home/profile", { name });
       } catch (err) { console.error(err); }
     } else {
       await signInWithEmailAndPassword(auth, email, password);
