@@ -353,7 +353,7 @@ textarea {
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, get, push, set, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBcLX7dcMjK3CWrmWydS0KBMurNArcAK6g",
@@ -368,6 +368,30 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
+
+/* Every change to data goes through the Python backend (/api/...), which checks everything.
+   Pages only READ from Firebase directly. */
+// Address of your deployed backend (no slash at the end). "" = same site.
+const API_BASE = "https://YOUR-BACKEND.vercel.app";
+async function api(path, body){
+  const current = auth.currentUser;
+  if (!current) throw new Error("Please log in first.");
+  const token = await current.getIdToken();
+  let res;
+  try {
+    res = await fetch(API_BASE + "/api" + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify(body || {})
+    });
+  } catch (e) {
+    throw new Error("Can't reach the server. Check your internet and try again.");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
+  return data;
+}
+
 
 const form = document.getElementById("postForm");
 const publishBtn = document.getElementById("publishBtn");
@@ -413,25 +437,12 @@ form.addEventListener("submit", async function (event) {
   publishBtn.textContent = "Publishing...";
 
   try {
-    const author = profile.name || user.displayName || (user.email ? user.email.split("@")[0] : "GoNetwork User");
-    const postRef = push(ref(db, "posts"));
-    await set(postRef, {
-      uid: user.uid,
-      type: "Buyer",
-      author: author,
-      category: category,
-      product: product,
-      location: location,
-      details: details,
-      targetPrice: "₹" + priceNumber.toLocaleString("en-IN"),
-      targetPriceValue: priceNumber,
-      created: Date.now()
-    });
+    await api("/post/create", { category, product, location, price: priceNumber, details });
     alert("Your post has been published!");
     window.location.href = "home.html";
   } catch (error) {
     console.error(error);
-    alert("Could not publish your post. Please check your internet and try again.");
+    alert(error.message || "Could not publish your post. Please try again.");
     publishBtn.disabled = false;
     publishBtn.textContent = "Publish Post";
   }
@@ -488,7 +499,7 @@ authForm.addEventListener("submit", async event => {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       try {
         await updateProfile(cred.user, { displayName: name });
-        await update(ref(db, "users/" + cred.user.uid), { name, email });
+        await api("/home/profile", { name });
       } catch (e) { console.error(e); }
     } else {
       await signInWithEmailAndPassword(auth, email, password);
