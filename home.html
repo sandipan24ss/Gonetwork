@@ -471,7 +471,7 @@ button:disabled{opacity:.6;cursor:wait}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, onValue, set, update, remove, query, orderByChild, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, onValue, query, orderByChild, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBcLX7dcMjK3CWrmWydS0KBMurNArcAK6g",
@@ -486,6 +486,30 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
+
+/* Every change to data goes through the Python backend (/api/...), which checks everything.
+   Pages only READ from Firebase directly. */
+// Address of your deployed backend (no slash at the end). "" = same site.
+const API_BASE = "https://YOUR-BACKEND.vercel.app";
+async function api(path, body){
+  const current = auth.currentUser;
+  if (!current) throw new Error("Please log in first.");
+  const token = await current.getIdToken();
+  let res;
+  try {
+    res = await fetch(API_BASE + "/api" + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify(body || {})
+    });
+  } catch (e) {
+    throw new Error("Can't reach the server. Check your internet and try again.");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
+  return data;
+}
+
 
 /* ---------- STATE ---------- */
 let posts = [];            // latest posts from Firebase
@@ -744,18 +768,11 @@ async function toggleInterest(id){
  const post=posts.find(item=>item.id===id);
  if(!post)return;
  if(!user){openAuth("Log in to show interest in a post.");return;}
- const path=`posts/${id}/interests/${user.uid}`;
  try{
-  if(isInterested(post)){
-   await remove(ref(db,path));
-   toast("Interest removed");
-  }else{
-   await set(ref(db,path),true);
-   toast("Interest added");
-  }
+  const result=await api("/home/interest",{id});
+  toast(result.interested?"Interest added":"Interest removed");
  }catch(e){
-  console.error(e);
-  toast("Couldn't save. Please try again.");
+  toast(e.message);
  }
 }
 
@@ -764,11 +781,10 @@ async function deletePost(id){
  if(!post||!isOwn(post))return;
  if(!confirm("Delete this post?"))return;
  try{
-  await remove(ref(db,"posts/"+id));
+  await api("/home/delete-post",{id});
   toast("Post deleted");
  }catch(e){
-  console.error(e);
-  toast("Couldn't delete. Please try again.");
+  toast(e.message);
  }
 }
 
@@ -850,13 +866,12 @@ document.getElementById("profileForm").addEventListener("submit",async event=>{
  if(values.phone.replace(/\D/g,"").length<7||values.phone.replace(/\D/g,"").length>15){toast("Enter a valid phone number");return;}
  button.disabled=true;
  try{
-  await update(ref(db,"users/"+user.uid),values);
+  await api("/home/profile",values);
   try{await updateProfile(user,{displayName:values.name});}catch(e){}
   closeModal("profileModal");
   toast("Profile saved");
  }catch(e){
-  console.error(e);
-  toast("Couldn't save your profile. Please try again.");
+  toast(e.message);
  }
  button.disabled=false;
 });
@@ -944,7 +959,7 @@ authForm.addEventListener("submit",async event=>{
    const cred=await createUserWithEmailAndPassword(auth,email,password);
    try{
     await updateProfile(cred.user,{displayName:name});
-    await update(ref(db,"users/"+cred.user.uid),{name,email});
+    await api("/home/profile",{name});
    }catch(e){console.error(e);}
    toast("Account created. Add your details in Profile.");
   }else{
