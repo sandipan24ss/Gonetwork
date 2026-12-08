@@ -1,1 +1,171 @@
-# Gonetwork
+# GoNetwork
+
+GoNetwork is a group-buying network. Buyers post what they need, similar buyers are matched, and they join together to get a better price.
+
+- **Website (frontend):** plain HTML pages. https://gonetwork-taupe.vercel.app
+- **Server (backend):** Python (FastAPI) with the Firebase Admin SDK. https://gonetwork-backend.vercel.app
+- **Login and database:** Firebase Authentication and Firebase Realtime Database.
+
+---
+
+## 1. The pages
+
+| Page | What it does |
+|---|---|
+| `index.html` | Landing page that explains the idea. |
+| `home.html` | Live feed of posts, search, categories, profile, log in / sign up. Works without logging in. |
+| `post.html` | Create a post (needs login). |
+| `messages.html` | Chats between two people, like Instagram messages (needs login). |
+
+Group Buys and Dealer pages are planned and not built yet.
+
+---
+
+## 2. How the frontend works
+
+The frontend follows one simple rule:
+
+> **Pages may READ from Firebase. Pages may never WRITE to Firebase. Every change goes through our backend.**
+
+**Reading (direct from Firebase, live):**
+- the feed of posts
+- your own profile
+- your own inbox and chat messages
+
+New posts and messages show up without refreshing the page.
+
+**Logging in (Firebase Authentication):**
+- Sign up and log in happen in the browser with Firebase.
+- After login, Firebase gives the user a **login token**, a short-lived proof of who they are.
+
+**Changing anything (through the backend):**
+Each page has a small `api()` helper. When you tap a button, it:
+1. gets your login token,
+2. sends your request to the backend with the token,
+3. shows the backend's answer, or a clear message if something went wrong.
+
+```
+Browser page  ──(1) action + login token──▶  Backend (Python)
+                                                │ checks everything
+                                                ▼
+Browser page  ◀──(3) answer ───────────────  Firebase (backend writes)
+       ▲                                        │
+       └──────(2) live updates (read only)──────┘
+```
+
+**The backend address** is one line at the top of the `api()` helper in `home.html`, `post.html` and `messages.html`:
+
+```js
+const API_BASE = "https://gonetwork-backend.vercel.app";   // no "/" at the end
+```
+
+**Actions that go through the backend:**
+
+| Action | Request |
+|---|---|
+| Create post | `/api/post/create` |
+| Delete post, show interest, save profile | `/api/home/delete-post`, `/interest`, `/profile` |
+| Send message, mark as read | `/api/messages/send`, `/read` |
+
+The pages also do small checks (for example, phone number length) so users get instant feedback. These checks are for convenience only. **The real checks are on the server**, because anyone can bypass a web page.
+
+**Safe display:** all text from other users is escaped before it is shown (`escapeHTML`), so nobody can inject code into a page through a post or message.
+
+---
+
+## 3. How the backend keeps everything secure
+
+The backend has three files:
+
+| File | Job |
+|---|---|
+| `main.py` | The front door. Lists the routes, turns errors into clean answers, wraps every request in the Guard. |
+| `logic.py` | What each action does: posts, profile, messages, group buys, matching. |
+| `core.py` | Shared tools: checking input, rate limits, Firebase connection, login check, the Guard. |
+
+### Every request goes through these steps
+
+**Step 1: The Guard (before any code runs)**
+- Rejects bodies bigger than 16 KB, including tricky ones that don't say their size.
+- Accepts only JSON.
+- Slows down any single IP address that sends too many requests.
+- Adds security headers to every answer (no sniffing, no framing, no caching).
+
+**Step 2: Who are you?**
+- The login token is verified with Firebase on the server. A fake, expired or malformed token is refused with a clear message.
+- Tokens of users who logged out or were disabled are rejected too.
+- The user id always comes from the verified token and **never from the request**, so nobody can act as someone else.
+
+**Step 3: Slow down spammers**
+- Each user has limits per action (for example, a few posts per 10 minutes, a limited number of messages per minute).
+- There is also a limit for messages to one single person.
+- The counters are stored in the database, so they work on Vercel's serverless servers. (A counter in memory would reset all the time.)
+- Bad requests count too, so someone can't hammer the server with junk.
+
+**Step 4: Is the data valid?** Nothing from the browser is trusted:
+- the right type, minimum and maximum lengths
+- category must be on our list
+- price must be a clean number in a sane range
+- phone must be digits and symbols only, with a valid length
+- ids must match a strict pattern (this stops path tricks like `../users`)
+- invisible and text-direction-flipping characters are removed
+- extra fields sent by an attacker are ignored; only known fields are read
+
+**Step 5: Are you allowed?**
+- Only the owner can delete, edit or close their own item.
+- You can't message yourself or show interest in your own post.
+- A message is tagged with a product only if that post really belongs to the person you are messaging.
+
+**Step 6: Save safely**
+- The server sets `uid`, `type` and `created` itself.
+- Related writes (a message plus both inboxes) are saved **all together or not at all**.
+- Seats in a group buy use transactions, so the last seat can only be taken once and the same person can't join twice.
+
+### Error handling
+
+- Every error comes back in one format: `{"detail": "One clear sentence"}`.
+- Expected problems (bad input, not logged in, not allowed, not found, too many requests) get the right status code and a friendly message.
+- If the database is down, the user sees "Service is busy. Please try again", and the details go to the server log.
+- If something unexpected crashes, the user only sees a generic message with a **reference id**. The real error stays in the server log and is never shown to the user.
+- If the Firebase key is missing or wrong, the server says it isn't set up correctly. It never shows the key or any setup details.
+- Secrets are only in environment variables, never in the code or pages.
+
+### Database rules (a second wall)
+
+Even if someone skips our pages, Firebase itself refuses to let browsers write:
+- every `.write` is `false`
+- posts and group buys can be read by everyone
+- a profile, an inbox and a chat can only be read by the person they belong to
+- rate limits and reports are closed completely
+
+Only the backend can write, because the Firebase Admin key bypasses the rules and lives only on the server.
+
+---
+
+## 4. Setup
+
+**Backend (Vercel) environment variables:**
+
+| Name | Value |
+|---|---|
+| `FIREBASE_SERVICE_ACCOUNT` | The whole contents of the Firebase service account key file. |
+| `ALLOWED_ORIGINS` | The frontend address, `https://gonetwork-taupe.vercel.app`. No `/` at the end. |
+
+**Firebase console:**
+1. Authentication → turn on Email/Password.
+2. Authentication → Settings → Authorized domains → add the frontend address.
+3. Realtime Database → Rules → paste `firebase-database.rules.json` → Publish (after the backend works).
+4. Google Cloud console → Credentials → restrict the web API key to the frontend address.
+
+**Check the backend:** open `https://gonetwork-backend.vercel.app/api/health`. It should show `{"status":"ok"}`.
+
+**Never** put the service account key in the frontend or on GitHub.
+
+---
+
+## 5. Known limits (honest list)
+
+- Group Buys and Dealer pages are not built yet. The group-buy backend routes exist and have tests, but no page uses them yet.
+- Who is interested in a post is stored inside the public post. The count is shown, but the ids are technically readable. Planned fix: keep them in a private place.
+- The backend was tested with a fake database and direct request tests (101 checks). Test the live site yourself after each deploy: sign up, post, message, show interest.
+- The per-IP throttle is per server instance. The per-user limits in the database are the main protection.
