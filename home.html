@@ -165,6 +165,9 @@ button{cursor:pointer}
 .interest-btn{background:linear-gradient(135deg,#0d9bb0,#087c9d);color:#fff}
 .interest-btn.selected{background:#e7f6f0;color:#269775}
 .delete-btn{background:#f6eeee;color:#a45b5b}
+.interest-btn.pending{opacity:.8}
+.spin{display:inline-block;width:11px;height:11px;margin-right:7px;vertical-align:-1px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 
 /* EMPTY */
 .empty-state{
@@ -520,6 +523,8 @@ let profile = {};          // /users/{uid}
 let myChats = {};          // my inbox (userChats/{uid}): Chats count + unread badge
 let showingMyPosts = false;
 let activeCategory = "All";
+const optimistic = {};     // postId -> true/false: what the user just chose (shown instantly, before the backend answers)
+const busy = {};           // postId -> true while its request is running
 
 /* ---------- HELPERS ---------- */
 function escapeHTML(value){
@@ -549,11 +554,20 @@ function myName(){
  if(!user)return "Guest";
  return profile.name||user.displayName||(user.email?user.email.split("@")[0]:"User");
 }
-function interestCount(post){
+function serverCount(post){
  return post.interests&&typeof post.interests==="object"?Object.keys(post.interests).length:0;
 }
-function isInterested(post){
+function serverInterested(post){
  return !!(user&&post.interests&&post.interests[user.uid]);
+}
+function isInterested(post){
+ return post.id in optimistic?optimistic[post.id]:serverInterested(post);
+}
+function interestCount(post){
+ const base=serverCount(post);
+ if(!(post.id in optimistic))return base;
+ const was=serverInterested(post),now=optimistic[post.id];
+ return Math.max(0,base+(now&&!was?1:!now&&was?-1:0));
 }
 function isOwn(post){
  return !!(user&&post.uid&&post.uid===user.uid);
@@ -587,6 +601,9 @@ onValue(
    if(value&&typeof value==="object")list.push({...value,id:child.key});
   });
   posts=list;
+  for(const p of list){
+   if(p.id in optimistic&&!busy[p.id]&&serverInterested(p)===optimistic[p.id])delete optimistic[p.id];
+  }
   postsLoaded=true;
   postsError="";
   renderFeed();
@@ -755,8 +772,8 @@ function renderFeed(){
     <div class="post-actions">
      ${own
       ?`<button class="message-btn delete-btn" onclick="deletePost('${id}')">Delete</button>`
-      :`<button class="message-btn" onclick="startConversation('${id}')">Message</button>
-        <button class="interest-btn ${interested?"selected":""}" onclick="toggleInterest('${id}')">${interested?"✓ Interested":"I'm interested"}</button>`}
+      :`<button class="message-btn" onclick="startConversation('${id}',this)">Message</button>
+        <button class="interest-btn ${interested?"selected":""} ${busy[post.id]?"pending":""}" onclick="toggleInterest('${id}')">${interested?"✓ Interested":"I'm interested"}</button>`}
     </div>
    </div>
   </article>`;
@@ -768,12 +785,21 @@ async function toggleInterest(id){
  const post=posts.find(item=>item.id===id);
  if(!post)return;
  if(!user){openAuth("Log in to show interest in a post.");return;}
+ if(busy[id])return;                       // one request per post at a time
+ const before=id in optimistic?optimistic[id]:undefined;
+ optimistic[id]=!isInterested(post);       // show the change instantly
+ busy[id]=true;
+ renderFeed();renderProfile();
  try{
   const result=await api("/home/interest",{id});
-  toast(result.interested?"Interest added":"Interest removed");
+  optimistic[id]=!!result.interested;      // the backend's answer is the truth
+  setTimeout(()=>{if(!busy[id]){delete optimistic[id];renderFeed();renderProfile();}},8000);
  }catch(e){
-  toast(e.message);
+  if(before===undefined)delete optimistic[id];else optimistic[id]=before;
+  toast(e.message||"Couldn't save that. Please try again.");   // change is undone
  }
+ delete busy[id];
+ renderFeed();renderProfile();
 }
 
 async function deletePost(id){
@@ -791,12 +817,13 @@ async function deletePost(id){
 /* ---------- MESSAGES (own page: messages.html) ---------- */
 function openMessages(){window.location.href="messages.html"}
 
-function startConversation(postId){
+function startConversation(postId,button){
  if(!user){openAuth("Log in to message this person.");return;}
  const post=posts.find(item=>item.id===postId);
  if(!post)return;
  if(isOwn(post)){toast("This is your own post.");return;}
  if(!post.uid){toast("This older post can't receive messages.");return;}
+ if(button){button.disabled=true;button.innerHTML='<span class="spin"></span>Opening…';}   // instant feedback while the chat page loads
  window.location.href="messages.html?to="+encodeURIComponent(post.uid)+"&post="+encodeURIComponent(post.id);
 }
 
@@ -1008,6 +1035,7 @@ Object.assign(window,{
  editProfile,closeModal,showMyPosts,openAuth,logout
 });
 
+addEventListener("pageshow",event=>{if(event.persisted)renderFeed();});
 setAuthMode("login");
 if(location.hash==="#profile")showPage("profile");
 renderFeed();
