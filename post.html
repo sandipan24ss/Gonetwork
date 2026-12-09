@@ -163,9 +163,34 @@ textarea {
 }
 
 .publish:disabled {
-  opacity: .6;
-  cursor: not-allowed;
+  opacity: .75;
+  cursor: wait;
 }
+
+.spin {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  margin-right: 10px;
+  vertical-align: -2px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.publish.done { background: #269775; }
+
+.status {
+  min-height: 20px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.status.error { color: #B3382C; }
+fieldset { border: 0; min-width: 0; }
 
 .auth-box, .checking {
   padding: 26px;
@@ -246,6 +271,7 @@ textarea {
   </div>
 
   <form id="postForm" style="display:none">
+  <fieldset id="postFields">
 
     <div class="field">
       <label for="category">Product Category *</label>
@@ -342,10 +368,13 @@ textarea {
       <a href="dealer.html">Register here →</a>
     </div>
 
+    <p class="status" id="postStatus" role="status" aria-live="polite"></p>
+
     <button type="submit" class="publish" id="publishBtn">
       Publish Post
     </button>
 
+  </fieldset>
   </form>
 
 </main>
@@ -395,6 +424,9 @@ async function api(path, body){
 
 const form = document.getElementById("postForm");
 const publishBtn = document.getElementById("publishBtn");
+const fields = document.getElementById("postFields");
+const statusLine = document.getElementById("postStatus");
+let publishing = false;
 const authBox = document.getElementById("authBox");
 const checking = document.getElementById("checking");
 let user = null;
@@ -422,6 +454,8 @@ form.addEventListener("submit", async function (event) {
   event.preventDefault();
   if (!user) return;
 
+  if (publishing) return;                       // never send the same post twice
+
   const category = document.getElementById("category").value.trim();
   const product = document.getElementById("product").value.trim();
   const location = document.getElementById("location").value.trim();
@@ -429,24 +463,43 @@ form.addEventListener("submit", async function (event) {
   const details = document.getElementById("details").value.trim();
 
   if (!category || !product || !location || !details || !(priceNumber > 0)) {
-    alert("Please fill in all required fields.");
+    setStatus("Please fill in all required fields.", true);
     return;
   }
 
-  publishBtn.disabled = true;
-  publishBtn.textContent = "Publishing...";
+  publishing = true;
+  fields.disabled = true;                        // lock the form (your text stays in the boxes)
+  publishBtn.innerHTML = '<span class="spin"></span>Publishing…';
+  setStatus("Publishing your post…");
+  const slowTimer = setTimeout(() => setStatus("Still working… the server may be waking up, please wait a few seconds."), 4000);
 
   try {
     await api("/post/create", { category, product, location, price: priceNumber, details });
-    alert("Your post has been published!");
-    window.location.href = "home.html";
+    clearTimeout(slowTimer);
+    publishBtn.classList.add("done");
+    publishBtn.textContent = "✓ Published";
+    setStatus("Your post is live. Taking you home…");
+    setTimeout(() => { window.location.href = "home.html"; }, 700);
   } catch (error) {
+    clearTimeout(slowTimer);
     console.error(error);
-    alert(error.message || "Could not publish your post. Please try again.");
-    publishBtn.disabled = false;
-    publishBtn.textContent = "Publish Post";
+    setStatus(error.message || "Could not publish your post. Please try again.", true);
+    resetForm();
   }
 });
+
+function setStatus(text, isError) {
+  statusLine.textContent = text;
+  statusLine.classList.toggle("error", !!isError);
+}
+function resetForm() {
+  publishing = false;
+  fields.disabled = false;
+  publishBtn.classList.remove("done");
+  publishBtn.textContent = "Publish Post";
+}
+// coming back with the Back button should not show a stuck "Published" button
+addEventListener("pageshow", event => { if (event.persisted) { resetForm(); setStatus(""); } });
 
 /* ---------- login / sign up (shown only to guests) ---------- */
 const authForm = document.getElementById("authForm");
