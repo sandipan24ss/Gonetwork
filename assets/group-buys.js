@@ -5,9 +5,11 @@ import {
   get,
   query,
   orderByChild,
+  limitToFirst,
   limitToLast,
+  endBefore,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-import { auth, db, api, authenticate, authError } from "./core.js";
+import { auth, db, api, authenticate, authError, report } from "./core.js";
 import {
   esc,
   initials,
@@ -15,6 +17,15 @@ import {
   skeletonFeed,
   skeletonBubbles,
   confirmDialog,
+  matchesSearch,
+  paginate,
+  createToast,
+  groupProgress,
+  membershipsFrom,
+  missingMemberships,
+  dedupeById,
+  sortNewestFirst,
+  pagingCursor,
 } from "./utils.js";
 
 /* ---------- state ---------- */
@@ -25,21 +36,15 @@ let loadError = "";
 let user = null;
 let joined = {}; // groupId -> true/false (am I a member?)
 let filter = "all";
+let pageIndex = 0; // "Load more" clicks
+/* ?perPage=N overrides the page size, handy for QA and the e2e tests */
+const PAGE_SIZE = Math.max(1, Number(new URLSearchParams(location.search).get("perPage")) || 10);
 const delta = {}; // groupId -> {base, d}: member count change shown instantly, before the backend confirms
 const busy = {}; // groupId -> true while its join/leave request runs
 const $ = (id) => document.getElementById(id);
 
 /* ---------- helpers ---------- */
-function toast(m, kind = "info") {
-  const t = $("toast");
-  t.textContent = m;
-  t.setAttribute("role", kind === "error" ? "alert" : "status");
-  t.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
-  t.classList.toggle("toast-error", kind === "error");
-  t.classList.add("show");
-  clearTimeout(toast.t);
-  toast.t = setTimeout(() => t.classList.remove("show"), 5000);
-}
+const toast = createToast("toast");
 function isMine(g) {
   return !!(user && g.uid === user.uid);
 }
@@ -80,58 +85,179 @@ function setFilter(f, btn) {
   render();
 }
 
-/* ---------- live data (read only) ---------- */
-onValue(
-  query(ref(db, "groupBuys"), orderByChild("created"), limitToLast(50)),
-  (snap) => {
-    const list = [];
-    snap.forEach((child) => {
-      const v = child.val();
-      if (v && typeof v === "object") list.push({ ...v, id: child.key });
-    });
-    groups = list.sort((a, b) => (b.created || 0) - (a.created || 0));
-    for (const g of groups) {
-      if (delta[g.id] && !busy[g.id] && Number(g.memberCount || 1) !== delta[g.id].base)
-        delete delta[g.id];
-    }
-    loaded = true;
-    loadError = "";
-    render();
-    loadMembership();
-  },
-  (err) => {
-    console.error(err);
-    loaded = true;
-    loadError = String((err && err.code) || "error")
-      .toLowerCase()
-      .includes("permission")
-      ? "denied"
-      : "error";
-    render();
-  },
-);
+/* ---------- live data (read only) ----------
+   Newest page is live; older pages are real database range reads with
+   endBefore(oldest.created, oldest.id). Nothing is implied to be complete:
+   the end-of-results line only appears when the database returns no older rows. */
+const groupsQuery = (size) =>
+  query(ref(db, "groupBuys"), orderByChild("created"), limitToFirst(size));
+const olderGroupsQuery = (boundary, size) =>
+  query(
+    ref(db, "groupBuys"),
+    orderByChild("created"),
+    endBefore(boundary.created, boundary.id),
+    limitToFirst(size),
+  );
+
+let cursor = null; // boundary for the next older page
+let loadingOlder = false;
+let stopNewest = null;
+
+function applyGroups(snapshot) {
+  const list = [];
+  snapshot.forEach((child) => {
+    const v = child.val();
+    if (v && typeof v === "object") list.push({ ...v, id: child.key });
+  });
+  return list;
+}
+
+function mergeGroups(incoming) {
+  groups = sortNewestFirst(dedupeById([...groups, ...incoming]));
+  cursor = pagingCursor(groups);
+  for (const g of groups) {
+    if (delta[g.id] && !busy[g.id] && Number(g.memberCount || 1) !== delta[g.id].base)
+      delete delta[g.id];
+  }
+}
+
+function startNewestListener() {
+  if (stopNewest) stopNewest();
+  groups = [];
+  cursor = null;
+  loaded = false;
+  stopNewest = onValue(
+    groupsQuery(PAGE_SIZE),
+    (snap) => {
+      const newest = applyGroups(snap);
+      const ids = new Set(newest.map((g) => g.id));
+      const olderLoaded = groups.filter((g) => !ids.has(g.id)); // keep pages already fetched
+      groups = [];
+      mergeGroups([...newest, ...olderLoaded]);
+      loaded = true;
+      loadError = "";
+      render();
+      loadMembership();
+    },
+    (err) => {
+      report("group buys: could not read groups", err);
+      loaded = true;
+      loadError = String((err && err.code) || "error")
+        .toLowerCase()
+        .includes("permission")
+        ? "denied"
+        : "error";
+      render();
+    },
+  );
+}
+
+/* Fetches the next older page from the database. Returns how many new rows arrived. */
+async function loadOlderGroups() {
+  if (loadingOlder || !cursor) return 0;
+  loadingOlder = true;
+  try {
+    const snap = await get(olderGroupsQuery(cursor, PAGE_SIZE));
+    const older = applyGroups(snap);
+    const before = groups.length;
+    mergeGroups(older);
+    return groups.length - before;
+  } catch (err) {
+    report("group buys: could not load older groups", err);
+    toast("Couldn't load older groups. Check your connection and try again.", "error");
+    return 0;
+  } finally {
+    loadingOlder = false;
+  }
+}
+
+startNewestListener();
+
+/* Membership resolution.
+   - Preferred: one read of the /userGroups/{uid} index (the backend already writes it).
+   - Fallback: per-group probe, but only for groups we do not know yet AND that are
+     currently visible, so the cost stays proportional to the page.
+   - `membershipReady` is set once every visible group has an answer, so the
+     "Loading your groups…" skeleton can never hang. */
+let membershipRequest = 0;
+let membershipReady = false;
+const probing = new Set();
+
+function visibleGroups() {
+  const q = $("search").value.trim();
+  let list = groups.slice();
+  if (filter === "open") list = list.filter(isOpen);
+  if (filter === "mine") list = list.filter(isMine);
+  if (q)
+    list = list.filter((g) => matchesSearch(q, [g.product, g.location, g.category, g.organizer]));
+  return paginate(list, PAGE_SIZE, pageIndex).items;
+}
+
+function unresolvedIds() {
+  const needs = missingMemberships(visibleGroups(), new Set(Object.keys(joined)));
+  return needs.filter((id) => !probing.has(id));
+}
 
 async function loadMembership() {
-  if (!user) return;
+  if (!user) {
+    membershipReady = true;
+    return;
+  }
   const me = user.uid;
-  const todo = groups.filter((g) => !isMine(g) && !(g.id in joined));
+  const ticket = ++membershipRequest;
+
+  /* 1. everything at once, if the index is readable */
+  try {
+    const snap = await get(ref(db, "userGroups/" + me));
+    if (ticket !== membershipRequest) return;
+    const set = membershipsFrom(snap.val());
+    if (set) {
+      for (const g of groups) if (!isMine(g) && !(g.id in joined)) joined[g.id] = set.has(g.id);
+      membershipReady = true;
+      render();
+      return;
+    }
+  } catch {
+    /* index missing or not readable: fall back below */
+  }
+
+  /* 2. fallback: probe only what is visible and still unknown */
+  const ids = unresolvedIds().slice(0, PAGE_SIZE);
+  if (!ids.length) {
+    membershipReady = true;
+    render();
+    return;
+  }
+  ids.forEach((id) => probing.add(id));
   await Promise.all(
-    todo.map(async (g) => {
+    ids.map(async (id) => {
       try {
-        const s = await get(ref(db, "groupMembers/" + g.id + "/" + me));
-        joined[g.id] = s.val() != null;
+        const s = await get(ref(db, "groupMembers/" + id + "/" + me));
+        joined[id] = s.val() != null;
       } catch {
-        joined[g.id] = false;
+        joined[id] = false; // never leave a group in an unknown state
+      } finally {
+        probing.delete(id);
       }
     }),
   );
-  if (user && user.uid === me) render();
+  if (ticket !== membershipRequest || !user || user.uid !== me) return;
+  membershipReady = groups.every((g) => isMine(g) || g.id in joined);
+  render();
+}
+
+/* Called after every successful join/leave so the filters and buttons agree. */
+function setJoined(id, value) {
+  joined[id] = value;
+  membershipReady = true;
 }
 
 onAuthStateChanged(auth, (current) => {
   user = current;
   authReady = true;
   joined = {};
+  membershipReady = !current; // guests have nothing to resolve
+  probing.clear();
   if (!current && chatId) closeChat();
   $("avatar").setAttribute("aria-label", "Your profile");
   $("avatar").textContent = current
@@ -158,7 +284,7 @@ function render() {
     return;
   }
   const needsUser = filter === "joined" || filter === "mine"; // these views depend on who you are
-  if (needsUser && (!authReady || (user && groups.some((g) => !isMine(g) && !(g.id in joined))))) {
+  if (needsUser && (!authReady || (user && !membershipReady))) {
     feed.innerHTML = skeletonFeed("Loading your groups…");
     return;
   }
@@ -168,9 +294,7 @@ function render() {
   if (filter === "joined") list = list.filter((g) => isMember(g));
   if (filter === "mine") list = list.filter(isMine);
   if (q)
-    list = list.filter((g) =>
-      [g.product, g.location, g.category, g.organizer].join(" ").toLowerCase().includes(q),
-    );
+    list = list.filter((g) => matchesSearch(q, [g.product, g.location, g.category, g.organizer]));
   if (!list.length) {
     const none = !groups.length && !q && filter === "all";
     feed.innerHTML =
@@ -183,15 +307,13 @@ function render() {
       "</p></div>";
     return;
   }
-  feed.innerHTML = list.map(card).join("");
+  feed.innerHTML = list.map(card).join("") + loadMoreControl(list.length);
 }
 
 function card(g) {
-  const st = stateOf(g),
-    count = countOf(g),
-    min = Number(g.minMembers || 2),
-    max = Number(g.maxMembers || 1000);
-  const pct = Math.min(100, Math.round((count / min) * 100));
+  const st = stateOf(g);
+  const prog = groupProgress(countOf(g), g.minMembers || 2, g.maxMembers || 1000);
+  const { count, min, max, percent: pct } = prog;
   const pn = esc(g.product || "group"),
     id = esc(g.id),
     mine = isMine(g),
@@ -228,16 +350,47 @@ function card(g) {
     <div class="box"><small>Target price</small><strong>${esc(g.targetPrice || "-")}</strong></div>
     <div class="box"><small>Time</small><strong>${esc(timeLeft(g))}</strong></div>
    </div>
-   <div class="progress"><div class="bar" role="progressbar" aria-label="Members joined" aria-valuemin="0" aria-valuemax="${min}" aria-valuenow="${Math.min(count, min)}"><i style="width:${pct}%"></i></div>
-    <p>${count} joined · needs ${min} · up to ${max}</p></div>
+   <div class="progress">
+    <div class="bar" role="progressbar" aria-label="Members joined" aria-valuemin="0" aria-valuemax="${min}" aria-valuenow="${Math.min(
+      count,
+      min,
+    )}" aria-valuetext="${esc(prog.spoken)}"><i style="width:${pct}%"></i></div>
+    <p class="progress-line"><span>${count} joined · needs ${min} · up to ${max}</span>
+      <span class="progress-state ${prog.isReady ? "ready" : ""}">${esc(prog.label)}</span></p>
+   </div>
    <div class="details">${esc(g.details || "")}</div>
    ${buttons ? `<div class="actions">${buttons}</div>` : ""}
   </article>`;
 }
 
-/* ---------- actions (all through the backend) ---------- */
 function needLogin(note) {
   openAuth(note);
+}
+
+function loadMoreControl(shownCount) {
+  if (loadingOlder)
+    return `<div class="load-more-wrap">
+      <button class="load-more" disabled aria-busy="true">Loading older groups…</button>
+    </div>`;
+  if (cursor)
+    return `<div class="load-more-wrap">
+      <button class="load-more" data-action="loadMore" aria-label="Load older groups, ${PAGE_SIZE} at a time from the database">Load older groups</button>
+      <span class="sr-only">${shownCount} groups shown so far</span>
+    </div>`;
+  return shownCount
+    ? `<p class="feed-note">You've reached the oldest group (${shownCount} shown).</p>`
+    : "";
+}
+async function loadMore() {
+  if (!cursor || loadingOlder) return;
+  loadingOlder = true;
+  render(); // "Loading older groups…"
+  await loadOlderGroups();
+  loadingOlder = false;
+  render();
+  loadMembership(); // newly revealed groups have no membership answer yet
+  const next = document.querySelector('[data-action="loadMore"]');
+  if (next) next.focus({ preventScroll: true });
 }
 function keepDelta(id) {
   setTimeout(() => {
@@ -252,7 +405,7 @@ async function join(id) {
   const g = groups.find((x) => x.id === id);
   if (!g || busy[id]) return;
   busy[id] = true;
-  joined[id] = true;
+  setJoined(id, true);
   delta[id] = { base: Number(g.memberCount || 1), d: 1 }; // show it instantly
   render();
   try {
@@ -260,7 +413,7 @@ async function join(id) {
     toast(r.ready ? "Joined! The group has enough people." : "You joined the group.");
     keepDelta(id);
   } catch (e) {
-    joined[id] = false;
+    setJoined(id, false);
     delete delta[id];
     toast(e.message, "error"); // undo
   }
@@ -279,7 +432,7 @@ async function leave(id) {
   if (!yes) return;
   if (chatId === id) closeChat();
   busy[id] = true;
-  joined[id] = false;
+  setJoined(id, false);
   delta[id] = { base: Number(g.memberCount || 1), d: -1 };
   render();
   try {
@@ -287,7 +440,7 @@ async function leave(id) {
     toast("You left the group.");
     keepDelta(id);
   } catch (e) {
-    joined[id] = true;
+    setJoined(id, true);
     delete delta[id];
     toast(e.message, "error");
   }
@@ -644,6 +797,7 @@ addEventListener("keydown", (e) => {
 });
 
 bindActions({
+  loadMore,
   setFilter,
   openCreate,
   closeModal,
@@ -658,6 +812,7 @@ bindActions({
 });
 let searchTimer;
 $("search").addEventListener("input", () => {
+  pageIndex = 0;
   clearTimeout(searchTimer);
   searchTimer = setTimeout(render, 150);
 });

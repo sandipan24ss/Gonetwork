@@ -25,13 +25,20 @@ const DEFAULT_API_BASE = "https://gonetwork-backend.vercel.app"; // no "/" at th
 /* Dev only: on localhost you may run  localStorage.setItem("gn_api_base","http://localhost:8000")
    to test against another backend. Never honoured on the live site. */
 const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-export const API_BASE = (isLocal && localStorage.getItem("gn_api_base")) || DEFAULT_API_BASE;
+/* Local QA hooks, only on localhost: ?api=<url> points the frontend at another backend,
+   ?failSend=1 makes /messages/send fail so the retry UI can be checked without a server change. */
+const params = new URLSearchParams(location.search);
+const apiOverride = isLocal ? params.get("api") || localStorage.getItem("gn_api_base") : null;
+export const API_BASE = apiOverride || DEFAULT_API_BASE;
+const simulate = { failSend: isLocal && params.get("failSend") === "1" };
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getDatabase(app);
 
 /* Pages only READ from Firebase. Every change goes through the backend (/api/...). */
 export async function api(path, body) {
+  if (simulate.failSend && path === "/messages/send")
+    throw new Error("Message not sent (simulated failure). Tap retry.");
   const current = auth.currentUser;
   if (!current) throw new Error("Please log in first.");
   const token = await current.getIdToken();

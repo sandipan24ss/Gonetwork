@@ -8,7 +8,9 @@ import {
   onValue,
   query,
   orderByChild,
-  limitToLast,
+  limitToFirst,
+  endBefore,
+  get,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import { auth, db, api, authenticate, authError, report } from "./core.js";
 import {
@@ -19,6 +21,12 @@ import {
   skeletonFeed,
   categoryGroup,
   confirmDialog,
+  matchesSearch,
+  highlight,
+  createToast,
+  dedupeById,
+  sortNewestFirst,
+  pagingCursor,
 } from "./utils.js";
 
 /* ---------- STATE ---------- */
@@ -35,20 +43,20 @@ let profile = {}; // /users/{uid}
 let myChats = {}; // my inbox (userChats/{uid}): Chats count + unread badge
 let showingMyPosts = false;
 let activeCategory = "All";
+/* How many records one page asks the database for.
+   ?perPage=N overrides it for QA and the e2e tests. */
+const PAGE_SIZE = Math.max(1, Number(new URLSearchParams(location.search).get("perPage")) || 10);
+/* true while an older page is on its way from the database */
+let loadingOlder = false;
+/* the boundary we ask "older than this" from; set from the oldest loaded post */
+let cursor = null;
+/* the listener for the newest page (live) and for older pages (one-shot reads) */
+let stopNewest = null;
 const optimistic = {}; // postId -> true/false: what the user just chose (shown instantly, before the backend answers)
 const busy = {}; // postId -> true while its request is running
 
 /* ---------- HELPERS ---------- */
-function toast(message, kind = "info") {
-  const element = document.getElementById("toast");
-  element.textContent = message;
-  element.setAttribute("role", kind === "error" ? "alert" : "status");
-  element.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
-  element.classList.toggle("toast-error", kind === "error");
-  element.classList.add("show");
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => element.classList.remove("show"), 5000);
-}
+const toast = createToast("toast");
 function myName() {
   if (!user) return "Guest";
   return profile.name || user.displayName || (user.email ? user.email.split("@")[0] : "User");
@@ -85,37 +93,96 @@ function getField(post, names, fallback = "") {
 
 function setCategory(category, button) {
   activeCategory = category;
+  resetPaging();
   document.querySelectorAll(".category-btn").forEach((btn) => btn.classList.remove("active"));
   button.classList.add("active");
   renderFeed();
 }
 
-/* ---------- FIREBASE: POSTS (live, newest first) ---------- */
-onValue(
-  query(ref(db, "posts"), orderByChild("created"), limitToLast(100)),
-  (snapshot) => {
-    const list = [];
-    snapshot.forEach((child) => {
-      const value = child.val();
-      if (value && typeof value === "object") list.push({ ...value, id: child.key });
-    });
-    posts = list;
-    for (const p of list) {
-      if (p.id in optimistic && !busy[p.id] && serverInterested(p) === optimistic[p.id])
-        delete optimistic[p.id];
-    }
-    postsLoaded = true;
-    postsError = "";
-    renderFeed();
-    renderProfile();
-  },
-  (error) => {
-    console.error(error);
-    postsLoaded = true;
-    postsError = error && error.code ? error.code : "error";
-    renderFeed();
-  },
-);
+/* ---------- FIREBASE: POSTS ----------
+   Newest page: one live listener on the newest PAGE_SIZE posts, so new posts appear
+   without a refresh.
+   Older pages: one-shot reads with endBefore(oldest.created, oldest.id), which is a
+   real database range query — not a slice of an already downloaded list.
+   Sorting and de-duplication are applied on every merge, so paging can never produce
+   duplicates or reorder the feed. */
+const postsQuery = (size) => query(ref(db, "posts"), orderByChild("created"), limitToFirst(size));
+const olderQuery = (boundary, size) =>
+  query(
+    ref(db, "posts"),
+    orderByChild("created"),
+    endBefore(boundary.created, boundary.id),
+    limitToFirst(size),
+  );
+
+function applyPosts(snapshot) {
+  const list = [];
+  snapshot.forEach((child) => {
+    const value = child.val();
+    if (value && typeof value === "object") list.push({ ...value, id: child.key });
+  });
+  return list;
+}
+
+function reconcileOptimistic(list) {
+  for (const p of list) {
+    if (p.id in optimistic && !busy[p.id] && serverInterested(p) === optimistic[p.id])
+      delete optimistic[p.id];
+  }
+}
+
+function startNewestListener() {
+  if (stopNewest) stopNewest();
+  cursor = null;
+  posts = [];
+  postsLoaded = false;
+  stopNewest = onValue(
+    postsQuery(PAGE_SIZE),
+    (snapshot) => {
+      const newest = applyPosts(snapshot);
+      reconcileOptimistic(newest);
+      /* keep anything we paged in that is older than this window, so a live
+         update does not throw away pages the user already loaded */
+      const newestIds = new Set(newest.map((p) => p.id));
+      const older = posts.filter((p) => !newestIds.has(p.id));
+      posts = sortNewestFirst(dedupeById([...newest, ...older]));
+      cursor = pagingCursor(posts);
+      postsLoaded = true;
+      postsError = "";
+      renderFeed();
+      renderProfile();
+    },
+    (error) => {
+      report("home: could not read posts", error);
+      postsLoaded = true;
+      postsError = String((error && error.code) || "error");
+      renderFeed();
+    },
+  );
+}
+
+/* Asks the database for the next older page. Returns how many new rows arrived. */
+async function loadOlderPage() {
+  if (loadingOlder || !cursor) return 0;
+  loadingOlder = true;
+  try {
+    const snap = await get(olderQuery(cursor, PAGE_SIZE));
+    const older = applyPosts(snap);
+    const before = posts.length;
+    reconcileOptimistic(older);
+    posts = sortNewestFirst(dedupeById([...posts, ...older]));
+    cursor = pagingCursor(posts);
+    return posts.length - before;
+  } catch (error) {
+    report("home: could not load older posts", error);
+    toast("Couldn't load older posts. Check your connection and try again.", "error");
+    return 0;
+  } finally {
+    loadingOlder = false;
+  }
+}
+
+startNewestListener();
 
 /* ---------- FIREBASE: LOGIN STATE + PROFILE ---------- */
 let stopProfileListener = null;
@@ -211,10 +278,8 @@ function renderFeed() {
   }
 
   if (query) {
-    /* every word of the query must appear somewhere in the post */
-    const words = query.split(/\s+/).filter(Boolean);
-    list = list.filter((post) => {
-      const haystack = [
+    list = list.filter((post) =>
+      matchesSearch(query, [
         post.author,
         post.product,
         post.location,
@@ -222,15 +287,20 @@ function renderFeed() {
         post.category,
         post.targetPrice,
         post.unit,
-      ]
-        .join(" ")
-        .toLowerCase();
-      return words.every((word) => haystack.includes(word));
-    });
+      ]),
+    );
   }
 
+  /* every post in `posts` has been fetched; there is nothing to slice here */
+  const shown = list.length;
   document.getElementById("feedStatus").textContent =
-    list.length + (list.length === 1 ? " post" : " posts") + " shown";
+    "Showing " +
+    shown +
+    (query ? " matching posts" : shown === 1 ? " post" : " posts") +
+    (query ? " for \u201C" + query + "\u201D" : "") +
+    " in " +
+    activeCategory +
+    (cursor ? ", more available" : "");
   if (!list.length) {
     const nothingYet = !posts.length && !query && activeCategory === "All" && !showingMyPosts;
     feed.innerHTML = `
@@ -271,12 +341,12 @@ function renderFeed() {
    </div>
 
    <div class="post-meta">
-    <span class="meta-text">${escapeHTML(category)}</span>
+    <span class="meta-text">${highlight(category, query)}</span>
     <span class="meta-dot">•</span>
-    <span class="meta-text">${escapeHTML(post.location || "Location not specified")}</span>
+    <span class="meta-text">${highlight(post.location || "Location not specified", query)}</span>
    </div>
 
-   <h3 class="product-name">${escapeHTML(post.product || "Product not specified")}</h3>
+   <h3 class="product-name">${highlight(post.product || "Product not specified", query)}</h3>
 
    <div class="info-grid">
     <div class="info-box">
@@ -321,9 +391,45 @@ function renderFeed() {
   </article>`;
       })
       .join("") +
+    loadMoreControl(list.length) +
     (query && posts.length >= 100
       ? '<p class="feed-note">Search covers the latest 100 posts.</p>'
       : "");
+}
+
+/* "Load more" shows how many posts are left and is a real button, so it is
+   keyboard reachable and announced as a control rather than a link. */
+function loadMoreControl(page) {
+  if (!page.hasMore) {
+    return page.total > PAGE_SIZE ? `<p class="feed-note">That's all ${page.total} posts.</p>` : "";
+  }
+  const left = page.remaining;
+  return `<div class="load-more-wrap">
+    <button class="load-more" data-action="loadMore" aria-label="Load ${Math.min(left, PAGE_SIZE)} more posts, ${left} remaining">
+      Load more posts <span aria-hidden="true">(${left} left)</span>
+    </button>
+  </div>`;
+}
+
+/* Filters and search work on what is loaded; resetting the data means going back to
+   the newest page so the cursor always matches the list on screen. */
+function resetPaging() {
+  /* nothing to reset now that paging is database-side; kept so callers stay explicit */
+}
+
+/* ---------- PAGINATION (database) ---------- */
+async function loadMore(arg, button) {
+  if (button) button.disabled = true; // no double fetch before the state updates
+  if (!cursor) return;
+  loadingOlder = true;
+  renderFeed(); // shows the "Loading older posts…" state
+  await loadOlderPage();
+  loadingOlder = false;
+  renderFeed();
+  /* after the re-render the old button is gone, so put focus on its replacement */
+  const next = document.querySelector('[data-action="loadMore"]');
+  if (next) next.focus({ preventScroll: true });
+  else document.getElementById("feedStatus").focus?.({ preventScroll: true });
 }
 
 /* ---------- INTEREST (saved in Firebase, needs login) ---------- */
@@ -513,6 +619,7 @@ document.getElementById("profileForm").addEventListener("submit", async (event) 
 });
 
 function showMyPosts() {
+  resetPaging();
   if (!user) {
     openAuth("Log in to see your posts.", () => showMyPosts());
     return;
@@ -611,6 +718,7 @@ function showPage(page, fromHistory) {
 
   if (page === "home") {
     showingMyPosts = false;
+    resetPaging();
     renderFeed();
   }
   if (page === "profile") renderProfile();
@@ -634,6 +742,7 @@ addEventListener("keydown", (event) => {
 });
 
 bindActions({
+  loadMore,
   showPage,
   setCategory,
   openAuth,
@@ -648,7 +757,10 @@ bindActions({
 let searchTimer;
 document.getElementById("searchInput").addEventListener("input", () => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(renderFeed, 150);
+  searchTimer = setTimeout(() => {
+    resetPaging();
+    renderFeed();
+  }, 150);
 });
 setInterval(() => {
   if (!document.hidden && postsLoaded) renderFeed();

@@ -8,7 +8,19 @@ import {
   limitToLast,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import { auth, db, api, authenticate, authError, report } from "./core.js";
-import { esc, initials, skeletonRows, skeletonBubbles } from "./utils.js";
+import {
+  esc,
+  initials,
+  skeletonRows,
+  skeletonBubbles,
+  mergeOutbox,
+  createToast,
+  outboxForChat,
+  addOutbox,
+  setOutboxState,
+  dropOutbox,
+  recipientOf,
+} from "./utils.js";
 
 /* ---------- DATA MODEL ----------
    userChats/{myUid}/{chatId} = { withUid, withName, lastMessage, lastTime, unread, product }   <- my inbox (the index)
@@ -33,18 +45,12 @@ let loadedMessages = [];
 let messagesReady = false;
 let sending = false;
 let markingRead = false;
+/* Messages written but not yet confirmed by the backend: { id, text, created, postId, state }.
+   They live outside loadedMessages so a live snapshot can never drop them. */
+let outbox = [];
 
 /* ---------- helpers ---------- */
-function toast(m, kind = "info") {
-  const t = $("toast");
-  t.textContent = m;
-  t.setAttribute("role", kind === "error" ? "alert" : "status");
-  t.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
-  t.classList.toggle("toast-error", kind === "error");
-  t.classList.add("show");
-  clearTimeout(toast.t);
-  toast.t = setTimeout(() => t.classList.remove("show"), 5000);
-}
+const toast = createToast("toast");
 function shortTime(ts) {
   const s = Math.floor((Date.now() - ts) / 1000);
   if (s < 60) return "now";
@@ -124,6 +130,7 @@ function openChat(chat, pushHistory) {
   }
   current = chat;
   loadedMessages = [];
+  renderThread.lastId = null; // a new conversation must not reuse the last announced id
   messagesReady = false;
   app.classList.add("show-chat");
   document.body.classList.add("in-chat");
@@ -191,7 +198,8 @@ addEventListener("popstate", () => {
 
 function renderThread() {
   if (!current) return;
-  const items = loadedMessages;
+  /* only the pending messages that belong to the conversation on screen */
+  const items = mergeOutbox(loadedMessages, outboxForChat(outbox, current.id));
   let html = `
     <div class="intro">
       <div class="avatar xl">${esc(initials(current.name))}</div>
@@ -225,7 +233,33 @@ function renderThread() {
       next.from === m.from &&
       next.created - m.created <= 30 * 60 * 1000 &&
       (!next.re || next.re === lastRe);
-    html += `<div class="msg ${mine ? "me" : "them"} ${sameAsPrev ? "join-prev" : ""} ${sameAsNext ? "join-next" : ""} ${m.pending ? "pending" : ""}"><span class="sr-only">${mine ? "You" : esc(current.name)}: </span>${esc(m.text)}</div>`;
+    const stateClass = m.state === "failed" ? "failed" : m.state === "sending" ? "pending" : "";
+    const retry =
+      m.state === "failed"
+        ? `<span class="msg-actions"><button class="msg-retry" data-action="retry" data-arg="${esc(
+            m.id,
+          )}" aria-label="Retry sending \u201C${esc(m.text)}\u201D">Retry</button>
+        <button class="msg-discard" data-action="discard" data-arg="${esc(
+          m.id,
+        )}" aria-label="Discard unsent message \u201C${esc(m.text)}\u201D">Discard</button></span>`
+        : "";
+    const status =
+      m.state === "failed"
+        ? '<span class="msg-state" aria-hidden="true">Not sent</span>'
+        : m.state === "sending"
+          ? '<span class="msg-state" aria-hidden="true">Sending…</span>'
+          : "";
+    const statusSr =
+      m.state === "failed"
+        ? '<span class="sr-only">Not sent. Use the retry button.</span>'
+        : m.state === "sending"
+          ? '<span class="sr-only">Sending.</span>'
+          : "";
+    html += `<div class="msg ${mine ? "me" : "them"} ${sameAsPrev ? "join-prev" : ""} ${
+      sameAsNext ? "join-next" : ""
+    } ${stateClass}"><span class="sr-only">${mine ? "You" : esc(current.name)}: </span>${esc(
+      m.text,
+    )}${statusSr}</div>${status}${retry}`;
     prev = m;
   });
 
@@ -265,33 +299,105 @@ $("composer").addEventListener("submit", async (e) => {
   if (!text || !current || !user || sending) return;
   sending = true;
 
-  const other = current.uid,
-    now = Date.now();
-  const key = "tmp" + now; // placeholder until the live update arrives
-  const msg = { from: user.uid, text, created: now };
-  if (current.product) msg.re = current.product; // shown while sending; the server sets the real tag
-  const postId = current.postId || null;
+  /* the entry remembers which conversation and recipient it belongs to, so
+     switching chats can never move a pending message or send it to the wrong person */
+  const entry = {
+    id: "out" + Date.now() + Math.random().toString(36).slice(2, 7),
+    chatId: current.id,
+    toUid: current.uid,
+    text,
+    created: Date.now(),
+    postId: current.product ? current.postId || null : null,
+    re: current.product || "",
+    state: "sending",
+  };
+  current.product = "";
+  current.postId = null;
 
   input.value = "";
   sendBtn.disabled = true;
-  loadedMessages = [...loadedMessages, { ...msg, id: key, pending: true }];
+  outbox = addOutbox(outbox, entry);
   renderThread();
 
-  try {
-    await api("/messages/send", { to: other, text, post: postId });
-    current.product = "";
-    current.postId = null; // only the first message carries it
-  } catch (err) {
-    console.error(err);
-    loadedMessages = loadedMessages.filter((m) => m.id !== key);
-    renderThread();
-    input.value = text;
-    sendBtn.disabled = false;
-    toast(err.message, "error");
-  }
+  await deliver(entry);
   sending = false;
   input.focus();
 });
+
+/* Sends one outbox entry to the recipient it was written for. Never throws.
+   Re-renders only when the entry's own conversation is the one on screen. */
+async function deliver(entry) {
+  const to = recipientOf(entry);
+  if (!to) {
+    outbox = setOutboxState(outbox, entry.id, { state: "failed", error: "Missing recipient." });
+    renderIfOpen(entry.chatId);
+    return;
+  }
+  const chatId = entry.chatId;
+
+  try {
+    await api("/messages/send", {
+      to, // the recipient captured at send time, never current.uid
+      text: entry.text,
+      post: entry.postId,
+    });
+
+    /* keep the bubble until the server copy shows up, so the text never blinks away */
+    const started = Date.now();
+    const settle = () => {
+      if (chatId !== (current && current.id)) {
+        /* the user moved on; drop it quietly, it is on the server now */
+        outbox = dropOutbox(outbox, entry.id);
+        return;
+      }
+      const onServer = loadedMessages.some(
+        (m) => m.text === entry.text && Math.abs(m.created - entry.created) < 15000,
+      );
+      if (onServer || Date.now() - started > 4000) {
+        outbox = dropOutbox(outbox, entry.id);
+        renderIfOpen(chatId);
+      } else {
+        setTimeout(settle, 250);
+      }
+    };
+    outbox = setOutboxState(outbox, entry.id, { state: "sent" });
+    renderIfOpen(chatId);
+    setTimeout(settle, 250);
+  } catch (err) {
+    report("messages: send failed", err);
+    outbox = setOutboxState(outbox, entry.id, {
+      state: "failed",
+      error: err.message || "Not sent",
+    });
+    renderIfOpen(chatId);
+    toast(err.message || "Message not sent. Tap retry.", "error");
+  }
+}
+
+/* Re-render the thread only if this conversation is still the open one. */
+function renderIfOpen(chatId) {
+  if (current && current.id === chatId) renderThread();
+}
+
+/* Retry a failed message. It is re-sent to its original recipient even if the
+   user has since opened a different conversation. */
+async function retry(id) {
+  const entry = outbox.find((m) => m.id === id);
+  if (!entry || entry.state === "sending") return;
+  outbox = setOutboxState(outbox, id, { state: "sending", error: "" });
+  renderIfOpen(entry.chatId);
+  await deliver(entry);
+  const next = document.querySelector('[data-action="retry"]');
+  if (next) next.focus({ preventScroll: true });
+}
+
+/* The composer keeps a failed draft out of the input box, so nothing is lost silently. */
+function discardFailed(id, button) {
+  const entry = outbox.find((m) => m.id === id);
+  outbox = dropOutbox(outbox, id);
+  renderIfOpen(entry ? entry.chatId : current && current.id);
+  if (button) button.blur();
+}
 
 /* ---------- OPEN A CHAT FROM A POST (messages.html?to=<uid>&post=<postId>) ---------- */
 async function handleUrl() {
@@ -407,6 +513,15 @@ authForm.addEventListener("submit", async (e) => {
     authGo.textContent = label;
   }
   authGo.disabled = false;
+});
+
+/* retry / discard buttons inside a bubble are delegated from the thread */
+thread.addEventListener("click", (event) => {
+  const el = event.target.closest("[data-action]");
+  if (!el) return;
+  const id = el.dataset.arg;
+  if (el.dataset.action === "retry") retry(id);
+  else if (el.dataset.action === "discard") discardFailed(id, el);
 });
 
 /* keep "5m / 2h" labels fresh */

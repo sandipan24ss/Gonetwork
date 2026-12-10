@@ -136,11 +136,24 @@
     if (match) match.focus({ preventScroll: true });
   }
 
+  /* ---------- announce loading states ---------- */
+  const BUSY = "#feed,#chatList,#membersView";
+  const busyState = new WeakMap();
+  function announceBusy() {
+    $$(BUSY).forEach((host) => {
+      const busy = !!host.querySelector(".skel, .skel-card, .skel-row");
+      if (busyState.get(host) === busy) return;
+      busyState.set(host, busy);
+      host.setAttribute("aria-busy", busy ? "true" : "false");
+    });
+  }
+
   /* ---------- run on every DOM change (idempotent, one per frame) ---------- */
   let queued = false;
   function sync() {
     queued = false;
     decorate();
+    announceBusy();
     const open = findOpen();
     if (open && (!active || active.host !== open.host)) {
       if (active) deactivate();

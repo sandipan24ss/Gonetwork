@@ -1,22 +1,17 @@
-import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  updateProfile,
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { auth, authMessages } from "./core.js";
+import { authenticate, authError, report } from "./core.js";
 
-const messages = authMessages;
+/* Same signup path as home / post / messages / group-buys: authenticate() creates the
+   Firebase account, sets the display name AND writes /users/{uid} through the backend,
+   so a new user has the same profile data no matter where they signed up. */
 const gnAuth = {
   async signup(name, email, pw) {
-    const cred = await createUserWithEmailAndPassword(auth, email, pw);
-    if (name) await updateProfile(cred.user, { displayName: name });
-    return cred.user;
+    await authenticate("signup", { name, email, password: pw });
   },
   async login(email, pw) {
-    return (await signInWithEmailAndPassword(auth, email, pw)).user;
+    await authenticate("login", { email, password: pw });
   },
   explain(e) {
-    return messages[e && e.code] || "Something went wrong. Please try again.";
+    return authError(e);
   },
 };
 
@@ -154,10 +149,21 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     try {
       const email = document.getElementById("fEmail").value.trim(),
         pw = pass.value;
-      if (su) await gnAuth.signup(nameIn.value.trim(), email, pw);
-      else await gnAuth.login(email, pw);
+      if (su) {
+        const name = nameIn.value.trim();
+        if (!name) {
+          err.textContent = "Please add your name so buyers know who you are.";
+          goBtn.disabled = false;
+          goBtn.textContent = label;
+          return;
+        }
+        await gnAuth.signup(name, email, pw);
+      } else {
+        await gnAuth.login(email, pw);
+      }
       location.href = "home.html";
     } catch (ex) {
+      report("landing: sign in failed", ex);
       err.textContent = gnAuth.explain(ex);
       goBtn.disabled = false;
       goBtn.textContent = label;

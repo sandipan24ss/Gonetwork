@@ -137,3 +137,201 @@ export function confirmDialog({
     requestAnimationFrame(() => /** @type {HTMLElement} */ (ok).focus());
   });
 }
+
+/* ---------- searching and filtering (pure, unit-tested) ---------- */
+
+/* Splits a query into words. Every word must be present for a match. */
+export function searchWords(query) {
+  return String(query || "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+/* Word-boundary match on a single token: "car" matches "Cars & Car Accessories"
+   and "car" but not "carton", "scar" or "macaroni". */
+function tokenMatches(text, word) {
+  if (!word) return true;
+  let from = 0;
+  while (true) {
+    const at = text.indexOf(word, from);
+    if (at === -1) return false;
+    const before = at === 0 ? " " : text[at - 1];
+    const afterAt = at + word.length;
+    const after = afterAt >= text.length ? " " : text[afterAt];
+    if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) return true;
+    from = at + 1;
+  }
+}
+
+/* True when every word of the query appears as a whole word in one of the fields. */
+export function matchesSearch(query, fields) {
+  const words = searchWords(query);
+  if (!words.length) return true;
+  const text = fields.filter(Boolean).join(" • ").toLowerCase();
+  return words.every((word) => tokenMatches(text, word));
+}
+
+/* Wraps the matched words of a string in <mark>, escaping everything first. */
+export function highlight(text, query) {
+  const safe = esc(text);
+  const words = searchWords(query);
+  if (!words.length) return safe;
+  const unique = [...new Set(words)].sort((a, b) => b.length - a.length);
+  let out = safe;
+  for (const word of unique) {
+    const escapedWord = esc(word).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (!escapedWord) continue;
+    out = out.replace(
+      new RegExp("(" + escapedWord + ")", "gi"),
+      '<mark class="search-hit">$1</mark>',
+    );
+  }
+  return out;
+}
+
+/* ---------- pagination ---------- */
+
+/* Returns the slice to show and the counts a "Load more" control needs. */
+export function paginate(list, pageSize, pageIndex) {
+  const total = list.length;
+  const shown = Math.min(total, Math.max(0, pageIndex + 1) * pageSize);
+  return {
+    items: list.slice(0, shown),
+    shown,
+    total,
+    hasMore: shown < total,
+    remaining: total - shown,
+  };
+}
+
+/* ---------- message send state ---------- */
+
+/* A message that is still being sent or failed to send, kept out of the
+   server list so a live update can never drop it silently. */
+export function mergeOutbox(messages, outbox) {
+  return [...messages, ...outbox];
+}
+
+/* ---------- toast ---------- */
+
+/* One toast implementation for every page. `kind` is "info" (polite) or "error"
+   (assertive, announced immediately). Returns a function you call with (message, kind). */
+export function createToast(elementId = "toast") {
+  /** @type {{(message: string, kind?: "info"|"error"): void, timer?: any}} */
+  const toast = function (message, kind = "info") {
+    const element = document.getElementById(elementId);
+    if (!element) return;
+    element.textContent = message;
+    element.setAttribute("role", kind === "error" ? "alert" : "status");
+    element.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
+    element.classList.toggle("toast-error", kind === "error");
+    element.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => element.classList.remove("show"), 5000);
+  };
+  return toast;
+}
+
+/* ---------- group-buy progress ---------- */
+
+/* Turns a group buy into the numbers the card and screen readers need. */
+export function groupProgress(memberCount, minMembers, maxMembers) {
+  const count = Math.max(0, Number(memberCount) || 0);
+  const min = Math.max(1, Number(minMembers) || 2);
+  const max = Math.max(min, Number(maxMembers) || min);
+  const needed = Math.max(0, min - count);
+  return {
+    count,
+    min,
+    max,
+    needed,
+    percent: Math.min(100, Math.round((count / min) * 100)),
+    isReady: count >= min,
+    isFull: count >= max,
+    label:
+      count >= min
+        ? "Ready to buy"
+        : needed + (needed === 1 ? " more member needed" : " more members needed"),
+    spoken:
+      count +
+      " of " +
+      min +
+      " members joined, " +
+      (count >= min ? "the group is ready" : needed + " more needed"),
+  };
+}
+
+/* ---------- message outbox (scoped per conversation) ---------- */
+
+/* Every outbox entry knows which conversation and recipient it belongs to, so a
+   pending message can never appear in, or be sent to, another chat.
+   entry = { id, chatId, toUid, text, created, postId, re, state } */
+
+export function outboxForChat(outbox, chatId) {
+  return (outbox || []).filter((m) => m && m.chatId === chatId);
+}
+
+export function addOutbox(outbox, entry) {
+  return [...(outbox || []), entry];
+}
+
+export function setOutboxState(outbox, id, patch) {
+  return (outbox || []).map((m) => (m.id === id ? { ...m, ...patch } : m));
+}
+
+export function dropOutbox(outbox, id) {
+  return (outbox || []).filter((m) => m.id !== id);
+}
+
+/* The recipient a message must be sent to: the one captured when it was written,
+   never whoever happens to be on screen now. */
+export function recipientOf(entry) {
+  return entry && entry.toUid ? entry.toUid : null;
+}
+
+/* ---------- group-buy membership ---------- */
+
+/* Ids the membership index says you belong to. */
+export function membershipsFrom(index) {
+  if (!index || typeof index !== "object") return null;
+  return new Set(Object.keys(index));
+}
+
+/* Groups whose membership is still unknown. `known` is a Set of ids already resolved. */
+export function missingMemberships(list, known) {
+  return (list || []).filter((g) => g && g.id && !(known && known.has(g.id))).map((g) => g.id);
+}
+
+/* ---------- database cursor paging ---------- */
+
+export function dedupeById(list) {
+  const seen = new Set();
+  const out = [];
+  for (const item of list || []) {
+    if (!item || item.id == null) continue;
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    out.push(item);
+  }
+  return out;
+}
+
+export function sortNewestFirst(list) {
+  return [...(list || [])].sort((a, b) => {
+    const byDate = (b.created || 0) - (a.created || 0);
+    if (byDate !== 0) return byDate;
+    return String(b.id || "").localeCompare(String(a.id || "")); // stable tiebreak
+  });
+}
+
+/* The (created, id) pair to pass to endBefore() when asking for the next older page. */
+export function pagingCursor(list) {
+  const oldest = (list || []).reduce((acc, item) => {
+    if (!acc) return item;
+    if ((item.created || 0) < (acc.created || 0)) return item;
+    if ((item.created || 0) === (acc.created || 0) && String(item.id) < String(acc.id)) return item;
+    return acc;
+  }, null);
+  return oldest ? { created: oldest.created, id: oldest.id } : null;
+}

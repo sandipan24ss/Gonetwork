@@ -234,3 +234,28 @@ a.nav-btn {
 .confirm-actions button {
   min-height: 44px;
 }
+
+/* offline banner */
+.net-banner {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 400;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  background: #8a3b12;
+  color: #fff;
+  font:
+    600 13px/1 Inter,
+    system-ui,
+    sans-serif;
+  text-align: center;
+  overflow: hidden;
+  transition: padding 0.2s ease;
+}
+html[data-net="offline"] .net-banner {
+  padding: 10px 14px;
+}
+html[data-net="offline"] body {
+  padding-top: 38px;
+}

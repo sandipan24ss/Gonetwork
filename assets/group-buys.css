@@ -721,3 +721,42 @@ button:disabled {
   border-color: #d9443f;
   color: #a32b26;
 }
+
+/* pagination */
+.load-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 26px;
+}
+.load-more {
+  min-height: 44px;
+  padding: 12px 22px;
+  border-radius: 999px;
+  border: 1px solid #cfe3e0;
+  background: #fff;
+  color: #0b6b74;
+  font: 600 14px inherit;
+  cursor: pointer;
+}
+.load-more:hover {
+  background: #f2f9f8;
+}
+.load-more:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* progress state line */
+.progress-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.progress-state {
+  font-weight: 700;
+  color: #a35b00;
+}
+.progress-state.ready {
+  color: #0b6b3a;
+}

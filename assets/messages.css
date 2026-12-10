@@ -600,3 +600,54 @@ body.in-chat .bottom-nav {
   border-color: #d9443f;
   color: #a32b26;
 }
+
+/* failed / sending message state */
+.msg.failed {
+  border: 1px dashed #d9443f;
+  background: #fdf3f2;
+}
+.msg-state {
+  font-size: 11px;
+  color: #a32b26;
+  margin: 2px 6px 6px;
+  align-self: flex-end;
+}
+.msg-retry {
+  align-self: flex-end;
+  min-height: 32px;
+  margin: 0 6px 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid #d9443f;
+  background: #fff;
+  color: #a32b26;
+  font: 600 12px inherit;
+  cursor: pointer;
+}
+.msg-retry:hover {
+  background: #fdf3f2;
+}
+
+.msg-actions {
+  display: flex;
+  gap: 6px;
+  align-self: flex-end;
+  margin: 0 6px 8px;
+}
+.msg-actions .msg-retry,
+.msg-actions .msg-discard {
+  margin: 0;
+}
+.msg-discard {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid #cfe3e0;
+  background: #fff;
+  color: #33514f;
+  font: 600 12px inherit;
+  cursor: pointer;
+}
+.msg-discard:hover {
+  background: #f2f9f8;
+}

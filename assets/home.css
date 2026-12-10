@@ -806,3 +806,33 @@ button:disabled {
   border-color: #d9443f;
   color: #a32b26;
 }
+
+/* pagination */
+.load-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 24px;
+}
+.load-more {
+  min-height: 44px;
+  padding: 12px 22px;
+  border-radius: 999px;
+  border: 1px solid #cfe3e0;
+  background: #fff;
+  color: #0b6b74;
+  font: 600 14px inherit;
+  cursor: pointer;
+}
+.load-more:hover {
+  background: #f2f9f8;
+}
+.load-more:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+mark.search-hit {
+  background: #fff2a8;
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
