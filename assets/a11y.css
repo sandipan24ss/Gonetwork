@@ -1,0 +1,19 @@
+/* Shared accessibility styles (linked last on every page) */
+.sr-only{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip-link{position:fixed;left:12px;top:-64px;z-index:300;padding:12px 18px;border-radius:10px;background:#0b2a30;color:#fff;font-weight:700;text-decoration:none}
+.skip-link:focus{top:12px}
+:focus-visible{outline:3px solid var(--focus,#0b57d0)!important;outline-offset:2px!important}
+.sheet :focus-visible,.modal :focus-visible{outline-color:#0b57d0!important}
+button.profile-option{width:100%;background:none;border:0;font:inherit;text-align:left;cursor:pointer}
+.close-btn,.close{min-width:32px;min-height:32px}
+.tab{color:var(--muted)}
+.tab[aria-selected="true"]{color:var(--ink)}
+.sheet{visibility:hidden;transition:transform .5s cubic-bezier(.22,1,.36,1),visibility 0s .5s}
+body.sheet-open .sheet{visibility:visible;transition:transform .5s cubic-bezier(.22,1,.36,1)}
+.motion-toggle{position:fixed;right:14px;bottom:14px;z-index:80;min-height:44px;padding:10px 16px;border-radius:999px;border:1px solid #7db6ff;background:#0a2257;color:#fff;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+.motion-off *,.motion-off *::before,.motion-off *::after{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .motion-toggle{display:none}
+}
+a.nav-btn{text-decoration:none}
