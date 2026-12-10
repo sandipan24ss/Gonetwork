@@ -18,6 +18,8 @@ export default [
   { files: ["assets/a11y.js"], languageOptions: { sourceType: "script" } },
   {
     files: ["tests/**/*.mjs", "scripts/**/*.mjs"],
-    languageOptions: { globals: { ...globals.node, document: "readonly" } },
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser, axe: "readonly" },
+    },
   },
 ];

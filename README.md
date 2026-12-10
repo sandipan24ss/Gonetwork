@@ -10,12 +10,12 @@ GoNetwork is a group-buying network. Buyers post what they need, similar buyers 
 
 ## 1. The pages
 
-| Page | What it does |
-|---|---|
-| `index.html` | Landing page that explains the idea. |
-| `home.html` | Live feed of posts, search, categories, profile, log in / sign up. Works without logging in. |
-| `post.html` | Create a post (needs login). |
-| `messages.html` | Chats between two people, like Instagram messages (needs login). |
+| Page            | What it does                                                                                 |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| `index.html`    | Landing page that explains the idea.                                                         |
+| `home.html`     | Live feed of posts, search, categories, profile, log in / sign up. Works without logging in. |
+| `post.html`     | Create a post (needs login).                                                                 |
+| `messages.html` | Chats between two people, like Instagram messages (needs login).                             |
 
 Group Buys (`group-buys.html`) is built and linked from the navigation on every page. The Dealer page is planned and not built yet.
 
@@ -28,6 +28,7 @@ The frontend follows one simple rule:
 > **Pages may READ from Firebase. Pages may never WRITE to Firebase. Every change goes through our backend.**
 
 **Reading (direct from Firebase, live):**
+
 - the feed of posts
 - your own profile
 - your own inbox and chat messages
@@ -35,11 +36,13 @@ The frontend follows one simple rule:
 New posts and messages show up without refreshing the page.
 
 **Logging in (Firebase Authentication):**
+
 - Sign up and log in happen in the browser with Firebase.
 - After login, Firebase gives the user a **login token**, a short-lived proof of who they are.
 
 **Changing anything (through the backend):**
 Every page uses the shared `api()` helper from `assets/core.js`. When you tap a button, it:
+
 1. gets your login token,
 2. sends your request to the backend with the token,
 3. shows the backend's answer, or a clear message if something went wrong.
@@ -56,16 +59,16 @@ Browser page  ◀──(3) answer ─────────────── 
 **The backend address and the Firebase settings** live in one file, `assets/core.js`, which every page imports:
 
 ```js
-export const API_BASE = "https://gonetwork-backend.vercel.app";   // no "/" at the end
+export const API_BASE = "https://gonetwork-backend.vercel.app"; // no "/" at the end
 ```
 
 **Actions that go through the backend:**
 
-| Action | Request |
-|---|---|
-| Create post | `/api/post/create` |
+| Action                                   | Request                                          |
+| ---------------------------------------- | ------------------------------------------------ |
+| Create post                              | `/api/post/create`                               |
 | Delete post, show interest, save profile | `/api/home/delete-post`, `/interest`, `/profile` |
-| Send message, mark as read | `/api/messages/send`, `/read` |
+| Send message, mark as read               | `/api/messages/send`, `/read`                    |
 
 The pages also do small checks (for example, phone number length) so users get instant feedback. These checks are for convenience only. **The real checks are on the server**, because anyone can bypass a web page.
 
@@ -77,32 +80,36 @@ The pages also do small checks (for example, phone number length) so users get i
 
 The backend has three files:
 
-| File | Job |
-|---|---|
-| `main.py` | The front door. Lists the routes, turns errors into clean answers, wraps every request in the Guard. |
-| `logic.py` | What each action does: posts, profile, messages, group buys, matching. |
-| `core.py` | Shared tools: checking input, rate limits, Firebase connection, login check, the Guard. |
+| File       | Job                                                                                                  |
+| ---------- | ---------------------------------------------------------------------------------------------------- |
+| `main.py`  | The front door. Lists the routes, turns errors into clean answers, wraps every request in the Guard. |
+| `logic.py` | What each action does: posts, profile, messages, group buys, matching.                               |
+| `core.py`  | Shared tools: checking input, rate limits, Firebase connection, login check, the Guard.              |
 
 ### Every request goes through these steps
 
 **Step 1: The Guard (before any code runs)**
+
 - Rejects bodies bigger than 16 KB, including tricky ones that don't say their size.
 - Accepts only JSON.
 - Slows down any single IP address that sends too many requests.
 - Adds security headers to every answer (no sniffing, no framing, no caching).
 
 **Step 2: Who are you?**
+
 - The login token is verified with Firebase on the server. A fake, expired or malformed token is refused with a clear message.
 - Tokens of users who logged out or were disabled are rejected too.
 - The user id always comes from the verified token and **never from the request**, so nobody can act as someone else.
 
 **Step 3: Slow down spammers**
+
 - Each user has limits per action (for example, a few posts per 10 minutes, a limited number of messages per minute).
 - There is also a limit for messages to one single person.
 - The counters are stored in the database, so they work on Vercel's serverless servers. (A counter in memory would reset all the time.)
 - Bad requests count too, so someone can't hammer the server with junk.
 
 **Step 4: Is the data valid?** Nothing from the browser is trusted:
+
 - the right type, minimum and maximum lengths
 - category must be on our list
 - price must be a clean number in a sane range
@@ -112,11 +119,13 @@ The backend has three files:
 - extra fields sent by an attacker are ignored; only known fields are read
 
 **Step 5: Are you allowed?**
+
 - Only the owner can delete, edit or close their own item.
 - You can't message yourself or show interest in your own post.
 - A message is tagged with a product only if that post really belongs to the person you are messaging.
 
 **Step 6: Save safely**
+
 - The server sets `uid`, `type` and `created` itself.
 - Related writes (a message plus both inboxes) are saved **all together or not at all**.
 - Seats in a group buy use transactions, so the last seat can only be taken once and the same person can't join twice.
@@ -133,6 +142,7 @@ The backend has three files:
 ### Database rules (a second wall)
 
 Even if someone skips our pages, Firebase itself refuses to let browsers write:
+
 - every `.write` is `false`
 - posts and group buys can be read by everyone
 - a profile, an inbox and a chat can only be read by the person they belong to
@@ -146,12 +156,13 @@ Only the backend can write, because the Firebase Admin key bypasses the rules an
 
 **Backend (Vercel) environment variables:**
 
-| Name | Value |
-|---|---|
-| `FIREBASE_SERVICE_ACCOUNT` | The whole contents of the Firebase service account key file. |
-| `ALLOWED_ORIGINS` | The frontend address, `https://gonetwork-taupe.vercel.app`. No `/` at the end. |
+| Name                       | Value                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| `FIREBASE_SERVICE_ACCOUNT` | The whole contents of the Firebase service account key file.                   |
+| `ALLOWED_ORIGINS`          | The frontend address, `https://gonetwork-taupe.vercel.app`. No `/` at the end. |
 
 **Firebase console:**
+
 1. Authentication → turn on Email/Password.
 2. Authentication → Settings → Authorized domains → add the frontend address.
 3. Realtime Database → Rules → paste `firebase-database.rules.json` → Publish (after the backend works).
@@ -197,3 +208,69 @@ npm run check   # lint + unit tests + smoke + typecheck
 - `npm run typecheck` — `tsc --noEmit` over `assets/utils.js` via `jsconfig.json`.
 - `npm run format` — Prettier for `assets/`, `tests/` and `scripts/`.
 
+## 8. What each check covers
+
+| Command             | Catches                                                                                                                                                                                                                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run lint`      | style, unused code, and `import/named` (a page importing a name its module does not export)                                                                                                                                                                                                                                 |
+| `npm test`          | pure helpers: escaping, category mapping, skeletons, search words + word boundaries, highlight, pagination, outbox merging, group-buy progress, and that `package.json` scripts point at real files + the CSP covers every origin                                                                                           |
+| `npm run smoke`     | the ES-module import graph, every local `href`/`src`, and links to pages that do not exist                                                                                                                                                                                                                                  |
+| `npm run typecheck` | `tsc --noEmit` over `assets/utils.js`                                                                                                                                                                                                                                                                                       |
+| `npm run e2e`       | real Chromium: every page boots with no console errors, axe-core (WCAG 2.0/2.1 A+AA) on all five pages, feed pagination + "Load more" focus, whole-word search with highlighting, empty states, category chips, guest login gating, skip-link keyboard path, no horizontal overflow at 390 px, failed-message retry control |
+
+`npm run e2e` needs a browser once: `npm i -D playwright axe-core && npx playwright install chromium`.
+It is deliberately **not** part of `npm run check`, so the fast gate works on a machine without a browser.
+
+## 9. Reliability behaviours worth knowing
+
+- **Feed pagination.** 10 posts per page, one "Load more" button that reports what is left and keeps
+  keyboard focus after re-rendering. Filters and search reset to the first page. `?perPage=N` overrides
+  the page size for QA.
+- **Search.** Whole-word matching (`car` matches "Cars & Car Accessories" but not "carton" or "scar"),
+  every word must match, matches are highlighted with `<mark>`, and the live region announces
+  "Showing X of Y posts for “query” in All".
+- **Messages.** A message that fails to send stays in an **outbox** instead of vanishing: the bubble is
+  marked "Not sent", a **Retry** button re-sends the same text, and the screen-reader text says so. The
+  outbox is kept outside the live snapshot so an incoming update can never drop a pending message.
+- **Group buys.** Membership is resolved from one index (`userGroups/{uid}`) instead of one read per
+  group; if the index is unavailable the fallback only probes the groups on the current page. Each card
+  shows progress with an `aria-valuetext` sentence and a "N more members needed" / "Ready to buy" line.
+- **Offline.** `assets/offline.js` sets `data-net="offline"` on `<html>` and announces it in a polite
+  live region, so a banner appears instead of a mysterious failed write.
+- **Local QA hooks (localhost only).** `?api=<url>` points the frontend at another backend
+  (`localStorage.gn_api_base` persists it) and `?failSend=1` makes `/messages/send` fail so the retry
+  path can be exercised without a backend change.
+
+## 10. Pagination, outbox and membership semantics
+
+**Feed / group buys: database pagination.**
+The first page is a live listener on the newest `PAGE_SIZE` records
+(`orderByChild("created")` + `limitToFirst(n)`). "Load older …" issues a real range read
+(`endBefore(oldest.created, oldest.id)` + `limitToFirst(n)`), so older records come from the
+database instead of a slice of whatever was already downloaded. Every merge runs
+`dedupeById()` + `sortNewestFirst()`, so overlapping pages cannot duplicate or reorder rows.
+The end state is explicit: the control only says "You've reached the oldest …" once the
+database returns no older rows; otherwise it keeps offering "Load older …".
+Search and filters work on the records already loaded, and show that caveat in the feed note.
+
+**Messages: outbox is per conversation.**
+Each pending message stores the `chatId` and `toUid` it was written for. Rendering only ever
+merges the outbox entries of the open conversation (`outboxForChat`), so a pending message cannot
+leak into another chat. Retry sends to `recipientOf(entry)` — the recipient captured at send
+time — never to whoever happens to be selected now. Switching chats leaves the outbox untouched;
+a fresh send still delivers after you navigate away, and its bubble is dropped quietly once the
+server copy exists. Failed messages show "Not sent" with **Retry** and **Discard**.
+
+**Group buys: membership always settles.**
+`loadMembership()` first tries the single `/userGroups/{uid}` index; if that is missing or not
+readable it probes per group, but only for groups that are visible and still unresolved
+(`missingMemberships`). `membershipReady` is set as soon as every visible group has an answer,
+so the "Loading your groups…" skeleton can never hang. `loadMore()` calls `loadMembership()`
+again, so groups revealed by paging get checked and the *Joined* filter plus Join/Leave buttons
+stay correct. A request ticket drops stale responses when a newer load starts.
+
+**Signup is identical everywhere.**
+The landing page now calls `authenticate("signup", …)` from `core.js` like every other page, so
+the Firebase account, the display name and `/users/{uid}` are created the same way. A missing
+name is reported before the account is created, and profile-write failures are logged through
+`report()` instead of being swallowed.
