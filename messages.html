@@ -7,139 +7,12 @@
 <title>Messages - GoNetwork</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-<style>
-:root{
-  --ink:#193238; --muted:#879697; --line:#edf2f1; --soft:#f0f4f4;
-  --teal:#0789a5; --grad:linear-gradient(135deg,#18a8b8,#087d9c);
-}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%}
-body{font-family:Inter,sans-serif;background:#fff;color:var(--ink);-webkit-tap-highlight-color:transparent}
-button,input{font:inherit}
-button{cursor:pointer}
-a{color:inherit;text-decoration:none}
-
-/* ---------- LAYOUT ---------- */
-.app{height:calc(100dvh - 78px);display:grid;grid-template-columns:1fr;max-width:1000px;margin:0 auto;background:#fff}
-.pane{min-width:0;min-height:0;display:flex;flex-direction:column}
-.app:not(.show-chat) .chat-pane{display:none}
-.app.show-chat .list-pane{display:none}
-body.in-chat .app{height:100dvh}
-body.in-chat .bottom-nav{display:none}
-
-/* ---------- INBOX ---------- */
-.top{height:64px;flex:none;display:flex;align-items:center;gap:14px;padding:0 16px}
-.top h1{font-size:22px;font-weight:800;letter-spacing:-.5px;flex:1}
-.icon-btn{border:0;background:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--ink);font-size:24px;line-height:1}
-.icon-btn:active{background:var(--soft)}
-.search{flex:none;padding:0 16px 10px}
-.search input{width:100%;height:40px;border:0;outline:0;border-radius:12px;background:var(--soft);padding:0 14px;font-size:14px;color:var(--ink)}
-.search input::placeholder{color:#9aa8a9}
-.list-title{flex:none;padding:6px 16px 8px;font-size:15px;font-weight:800}
-.chat-list{flex:1;overflow-y:auto;overscroll-behavior:contain}
-.chat-item{display:flex;align-items:center;gap:13px;padding:10px 16px;width:100%;border:0;background:none;text-align:left}
-.chat-item:hover{background:#f8fbfb}
-.chat-item.active{background:#f1f7f7}
-.avatar{flex:none;border-radius:50%;display:grid;place-items:center;background:var(--grad);color:#fff;font-weight:800}
-.avatar.lg{width:58px;height:58px;font-size:19px}
-.avatar.md{width:40px;height:40px;font-size:14px}
-.avatar.xl{width:96px;height:96px;font-size:30px}
-.chat-info{flex:1;min-width:0}
-.chat-name{font-size:14px;font-weight:600;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chat-last{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chat-item.unread .chat-name,.chat-item.unread .chat-last{color:var(--ink);font-weight:700}
-.chat-side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:7px;min-height:38px;justify-content:center}
-.chat-time{font-size:11px;color:var(--muted)}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--teal)}
-.empty{margin:auto;text-align:center;padding:40px 30px;color:var(--muted);font-size:14px;line-height:1.6}
-.empty h3{font-size:18px;color:var(--ink);margin-bottom:8px}
-.empty a.link{display:inline-block;margin-top:16px;padding:12px 22px;border-radius:12px;background:var(--grad);color:#fff;font-weight:700;font-size:13px}
-.empty .ring{width:84px;height:84px;margin:0 auto 18px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:36px;color:var(--ink)}
-
-/* ---------- CONVERSATION ---------- */
-.chat-view{display:flex;flex-direction:column;flex:1;min-height:0}
-.chat-head{flex:none;height:64px;display:flex;align-items:center;gap:11px;padding:0 10px;border-bottom:1px solid var(--line)}
-.chat-head .who{min-width:0;flex:1}
-.chat-head .who strong{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chat-head .who span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
-.back-only-mobile{display:grid}
-.thread{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 14px 8px;display:flex;flex-direction:column}
-.intro{text-align:center;padding:26px 10px 20px}
-.intro .avatar{margin:0 auto 12px}
-.intro strong{display:block;font-size:17px}
-.intro span{display:block;color:var(--muted);font-size:13px;margin-top:4px}
-.stamp{align-self:center;font-size:11px;color:var(--muted);font-weight:600;margin:14px 0 8px}
-.about{align-self:center;max-width:90%;margin:8px 0;padding:6px 13px;border-radius:20px;background:#eaf6f7;color:#087f9e;font-size:11px;font-weight:700;text-align:center;overflow-wrap:anywhere}
-.msg{max-width:76%;padding:10px 14px;font-size:14px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap;margin-top:12px;border-radius:22px}
-.msg.me{align-self:flex-end;background:var(--grad);color:#fff}
-.msg.them{align-self:flex-start;background:var(--soft);color:var(--ink)}
-.msg.join-prev{margin-top:2px}
-.msg.me.join-prev{border-top-right-radius:6px}
-.msg.me.join-next{border-bottom-right-radius:6px}
-.msg.them.join-prev{border-top-left-radius:6px}
-.msg.them.join-next{border-bottom-left-radius:6px}
-.msg.pending{opacity:.6}
-.composer{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px max(12px,env(safe-area-inset-bottom));background:#fff}
-.composer .pill{flex:1;display:flex;align-items:center;background:var(--soft);border-radius:26px;padding:0 6px 0 16px;min-height:46px}
-.composer input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:15px;color:var(--ink);padding:12px 0}
-.send-btn{border:0;background:none;color:var(--teal);font-weight:800;font-size:14px;padding:10px 12px;border-radius:20px}
-.send-btn:disabled{color:#b7c5c6;cursor:default}
-.chat-empty{margin:auto;display:none}
-
-/* ---------- GUEST ---------- */
-.guest{display:none;max-width:420px;margin:0 auto;padding:40px 22px}
-.guest h2{font-size:24px;font-weight:800;margin-bottom:8px}
-.guest > p{font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:24px}
-.field{margin-bottom:16px}
-.field label{display:block;font-size:12px;font-weight:700;margin-bottom:7px}
-.field input{width:100%;border:1px solid #e2ecea;border-radius:12px;padding:14px;font-size:14px;outline:0;background:#f7fbfa;color:var(--ink)}
-.field input:focus{border-color:var(--teal)}
-.signup-only{display:none}
-.is-signup .signup-only{display:block}
-.go{width:100%;border:0;border-radius:12px;padding:15px;background:var(--grad);color:#fff;font-weight:800;font-size:14px}
-.go:disabled{opacity:.6;cursor:wait}
-.form-error{min-height:18px;margin:-4px 0 10px;font-size:12px;font-weight:600;color:#b3382c}
-.auth-switch{margin-top:16px;font-size:13px;color:var(--muted);text-align:center}
-.auth-switch button{border:0;background:none;color:var(--teal);font-weight:800;text-decoration:underline}
-
-/* ---------- BOTTOM NAV (same as home) ---------- */
-.bottom-nav{
-  position:fixed;z-index:50;bottom:0;left:0;width:100%;
-  height:78px;padding:7px 12px max(7px,env(safe-area-inset-bottom));
-  display:grid;grid-template-columns:repeat(5,1fr);align-items:center;
-  background:rgba(255,255,255,.97);border-top:1px solid #e8eeee;
-  box-shadow:0 -3px 14px rgba(30,70,70,.035);backdrop-filter:blur(15px)
-}
-.nav-btn{
-  border:0;background:transparent;color:#9ba8a9;
-  display:flex;flex-direction:column;align-items:center;
-  justify-content:center;gap:5px;height:60px;font-size:10px;font-weight:700
-}
-.nav-icon{font-size:23px;line-height:1}
-.nav-btn.active{color:#087f9e}
-.create-nav{color:#0789a5}
-.create-circle{width:43px;height:43px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(135deg,#18a8b8,#087d9c);color:#fff;font-size:28px;line-height:1}
-
-.toast{position:fixed;z-index:120;bottom:95px;left:50%;transform:translateX(-50%) translateY(15px);opacity:0;pointer-events:none;background:#193c42;color:#fff;padding:13px 18px;border-radius:12px;font-size:12px;font-weight:600;transition:.25s;max-width:calc(100% - 30px);text-align:center}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-
-/* ---------- DESKTOP: inbox left, chat right ---------- */
-@media(min-width:800px){
-  .app{grid-template-columns:360px 1fr;border-left:1px solid var(--line);border-right:1px solid var(--line)}
-  .app:not(.show-chat) .chat-pane,.app.show-chat .list-pane{display:flex}
-  .list-pane{border-right:1px solid var(--line)}
-  body.in-chat .app{height:calc(100dvh - 78px)}
-  body.in-chat .bottom-nav{display:grid}
-  .back-only-mobile{display:none}
-  .chat-empty{display:block}
-  .app.show-chat .chat-empty{display:none}
-  .chat-head{padding-left:18px}
-}
-</style>
+<link rel="stylesheet" href="assets/messages.css">
+<link rel="stylesheet" href="assets/a11y.css">
 </head>
 <body>
 
-<div class="app" id="app" style="visibility:hidden">
+<div class="app" id="app" role="main" style="visibility:hidden">
 
   <!-- INBOX -->
   <section class="pane list-pane" id="listPane">
@@ -147,7 +20,7 @@ body.in-chat .bottom-nav{display:none}
       <a href="home.html" class="icon-btn" aria-label="Back to home">←</a>
       <h1>Messages</h1>
     </div>
-    <div class="search"><input id="searchChats" type="search" placeholder="Search" autocomplete="off"></div>
+    <div class="search"><input id="searchChats" aria-label="Search chats" type="search" placeholder="Search" autocomplete="off"></div>
     <div class="list-title">Chats</div>
     <div class="chat-list" id="chatList"></div>
   </section>
@@ -166,12 +39,13 @@ body.in-chat .bottom-nav{display:none}
       <div class="chat-head">
         <button class="icon-btn back-only-mobile" id="backBtn" aria-label="Back">←</button>
         <div class="avatar md" id="headAvatar">U</div>
-        <div class="who"><strong id="headName">User</strong><span id="headSub"></span></div>
+        <div class="who"><strong id="headName" tabindex="-1">User</strong><span id="headSub"></span></div>
       </div>
-      <div class="thread" id="thread"></div>
+      <div class="thread" id="thread" role="region" aria-label="Conversation" tabindex="0"></div>
+      <div class="sr-only" id="liveMsg" role="status" aria-live="polite"></div>
       <form class="composer" id="composer" autocomplete="off">
         <div class="pill">
-          <input id="msgInput" placeholder="Message..." maxlength="1000" autocomplete="off">
+          <input id="msgInput" aria-label="Message" placeholder="Message..." maxlength="1000" autocomplete="off">
           <button class="send-btn" id="sendBtn" type="submit" disabled>Send</button>
         </div>
       </form>
@@ -180,7 +54,7 @@ body.in-chat .bottom-nav{display:none}
 </div>
 
 <!-- LOGIN (guests only) -->
-<div class="guest" id="guest">
+<div class="guest" id="guest" role="main">
   <h2 id="authTitle">Log in to see your messages</h2>
   <p>Messages are only for people with an account. You can still browse posts without one.</p>
   <form id="authForm">
@@ -195,400 +69,26 @@ body.in-chat .bottom-nav{display:none}
 </div>
 
 <nav class="bottom-nav">
-  <button class="nav-btn" onclick="location.href='home.html'">
+  <a class="nav-btn" href="home.html">
     <span class="nav-icon">⌂</span><span>Home</span>
-  </button>
-  <button class="nav-btn" onclick="location.href='group-buys.html'">
+  </a>
+  <a class="nav-btn" href="group-buys.html">
     <span class="nav-icon">▦</span><span>Group Buys</span>
-  </button>
-  <button class="nav-btn create-nav" onclick="location.href='post.html'">
+  </a>
+  <a class="nav-btn create-nav" href="post.html">
     <span class="create-circle">+</span><span>Create Post</span>
-  </button>
+  </a>
   <button class="nav-btn active">
     <span class="nav-icon">▤</span><span>Messages</span>
   </button>
-  <button class="nav-btn" onclick="location.href='home.html#profile'">
+  <a class="nav-btn" href="home.html#profile">
     <span class="nav-icon">◎</span><span>Profile</span>
-  </button>
+  </a>
 </nav>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, get, onValue, query, orderByChild, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyBcLX7dcMjK3CWrmWydS0KBMurNArcAK6g",
-  authDomain: "ai-atricle-hackathon-project.firebaseapp.com",
-  databaseURL: "https://ai-atricle-hackathon-project-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "ai-atricle-hackathon-project",
-  storageBucket: "ai-atricle-hackathon-project.firebasestorage.app",
-  messagingSenderId: "428626180691",
-  appId: "1:428626180691:web:f5cc880da51882bb4464a6",
-  measurementId: "G-CEM4SLJDZ9"
-};
-const fbApp = initializeApp(firebaseConfig);
-const auth = getAuth(fbApp);
-const db = getDatabase(fbApp);
-
-/* Every change to data goes through the Python backend (/api/...), which checks everything.
-   Pages only READ from Firebase directly. */
-// Address of your deployed backend (no slash at the end). "" = same site.
-const API_BASE = "https://gonetwork-backend.vercel.app";
-async function api(path, body){
-  const current = auth.currentUser;
-  if (!current) throw new Error("Please log in first.");
-  const token = await current.getIdToken();
-  let res;
-  try {
-    res = await fetch(API_BASE + "/api" + path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify(body || {})
-    });
-  } catch (e) {
-    throw new Error("Can't reach the server. Check your internet and try again.");
-  }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
-  return data;
-}
-
-
-/* ---------- DATA MODEL ----------
-   userChats/{myUid}/{chatId} = { withUid, withName, lastMessage, lastTime, unread, product }   <- my inbox (the index)
-   chats/{chatId}/messages/{id} = { from, text, created, re? }                                  <- the conversation
-   chatId = the two user ids, sorted, joined with "_"  -> same two people always share one chat   */
-const chatIdFor = (a, b) => [a, b].sort().join("_");
-
-const $ = id => document.getElementById(id);
-const app = $("app"), listEl = $("chatList"), thread = $("thread"), input = $("msgInput"), sendBtn = $("sendBtn");
-
-let user = null, myName = "GoNetwork user";
-let chats = {};                 // my inbox, live
-let current = null;             // { id, uid, name, product }
-let stopMessages = null;
-let stopInbox = null;
-let urlHandled = false;
-let loadedMessages = [];
-let sending = false;
-let markingRead = false;
-
-/* ---------- helpers ---------- */
-function esc(v){
-  return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"})[c]);
-}
-function initials(name){
-  return String(name || "U").trim().split(/\s+/).slice(0,2).map(w => w[0] || "").join("").toUpperCase() || "U";
-}
-function toast(m){
-  const t = $("toast"); t.textContent = m; t.classList.add("show");
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2600);
-}
-function shortTime(ts){
-  const s = Math.floor((Date.now() - ts) / 1000);
-  if (s < 60) return "now";
-  if (s < 3600) return Math.floor(s / 60) + "m";
-  if (s < 86400) return Math.floor(s / 3600) + "h";
-  if (s < 7 * 86400) return Math.floor(s / 86400) + "d";
-  return new Date(ts).toLocaleDateString([], { day: "numeric", month: "short" });
-}
-function stampText(ts){
-  const d = new Date(ts), now = new Date();
-  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  if (d.toDateString() === now.toDateString()) return time;
-  const y = new Date(now); y.setDate(now.getDate() - 1);
-  if (d.toDateString() === y.toDateString()) return "Yesterday " + time;
-  return d.toLocaleDateString([], { day: "numeric", month: "short" }) + ", " + time;
-}
-
-/* ---------- INBOX ---------- */
-function renderInbox(){
-  const q = $("searchChats").value.trim().toLowerCase();
-  let rows = Object.entries(chats).map(([id, c]) => ({ id, ...c }))
-    .sort((a, b) => (b.lastTime || 0) - (a.lastTime || 0));
-  if (q) rows = rows.filter(r => String(r.withName || "").toLowerCase().includes(q));
-
-  if (!rows.length){
-    listEl.innerHTML = q
-      ? `<div class="empty"><p>No chats match "${esc(q)}".</p></div>`
-      : `<div class="empty"><div class="ring">✉</div><h3>No messages yet</h3>
-         <p>Tap <b>Message</b> on any post to start a conversation.</p>
-         <a class="link" href="home.html">Browse posts</a></div>`;
-    return;
-  }
-  listEl.innerHTML = rows.map(r => `
-    <button class="chat-item ${r.unread ? "unread" : ""} ${current && current.id === r.id ? "active" : ""}" data-id="${esc(r.id)}">
-      <div class="avatar lg">${esc(initials(r.withName))}</div>
-      <div class="chat-info">
-        <div class="chat-name">${esc(r.withName || "GoNetwork user")}</div>
-        <div class="chat-last">${esc(r.lastMessage || r.product || "")}</div>
-      </div>
-      <div class="chat-side">
-        <span class="chat-time">${r.lastTime ? esc(shortTime(r.lastTime)) : ""}</span>
-        ${r.unread ? '<span class="dot"></span>' : ""}
-      </div>
-    </button>`).join("");
-}
-listEl.addEventListener("click", e => {
-  const item = e.target.closest(".chat-item");
-  if (!item) return;
-  const id = item.dataset.id, c = chats[id];
-  if (c) openChat({ id, uid: c.withUid, name: c.withName || "GoNetwork user", product: "" }, true);
-});
-$("searchChats").addEventListener("input", renderInbox);
-
-/* ---------- CONVERSATION ---------- */
-function showList(){
-  app.classList.remove("show-chat");
-  document.body.classList.remove("in-chat");
-}
-
-function openChat(chat, pushHistory){
-  if (stopMessages){ stopMessages(); stopMessages = null; }
-  current = chat;
-  loadedMessages = [];
-  app.classList.add("show-chat");
-  document.body.classList.add("in-chat");
-  if (pushHistory) history.pushState({ chat: chat.id }, "", "messages.html");
-
-  $("chatView").style.display = "flex";
-  $("headAvatar").textContent = initials(chat.name);
-  $("headName").textContent = chat.name;
-  $("headSub").textContent = chat.product ? "About: " + chat.product : "";
-  input.value = ""; sendBtn.disabled = true;
-  delete thread.dataset.ready;
-  renderThread();
-  renderInbox();
-
-  stopMessages = onValue(
-    query(ref(db, `chats/${chat.id}/messages`), orderByChild("created"), limitToLast(200)),
-    snap => {
-      const list = [];
-      snap.forEach(child => { const v = child.val(); if (v && v.text) list.push({ ...v, id: child.key }); });
-      loadedMessages = list;
-      renderThread();
-      markRead();
-    },
-    err => { console.error(err); toast("Couldn't load this chat."); }
-  );
-  if (window.matchMedia("(min-width:800px)").matches) input.focus();
-}
-
-function closeChat(){
-  if (history.state && history.state.chat){ history.back(); return; }
-  if (stopMessages){ stopMessages(); stopMessages = null; }
-  current = null;
-  $("chatView").style.display = "none";
-  showList();
-  renderInbox();
-  history.replaceState(null, "", "messages.html");
-}
-$("backBtn").addEventListener("click", closeChat);
-addEventListener("popstate", () => {
-  if (!current) return;
-  if (stopMessages){ stopMessages(); stopMessages = null; }
-  current = null;
-  $("chatView").style.display = "none";
-  showList();
-  renderInbox();
-});
-
-function renderThread(){
-  if (!current) return;
-  const items = loadedMessages;
-  let html = `
-    <div class="intro">
-      <div class="avatar xl">${esc(initials(current.name))}</div>
-      <strong>${esc(current.name)}</strong>
-      <span>GoNetwork user</span>
-    </div>`;
-
-  if (!items.length && current.product){
-    html += `<div class="about">You're messaging about: ${esc(current.product)}</div>`;
-  }
-
-  let prev = null, lastRe = "";
-  items.forEach((m, i) => {
-    const mine = m.from === user.uid;
-    if (!prev || m.created - prev.created > 30 * 60 * 1000){
-      html += `<div class="stamp">${esc(stampText(m.created))}</div>`;
-      prev = null;
-    }
-    if (m.re && m.re !== lastRe){
-      html += `<div class="about">About: ${esc(m.re)}</div>`;
-      lastRe = m.re;
-      prev = null;
-    }
-    const next = items[i + 1];
-    const sameAsPrev = prev && (prev.from === m.from);
-    const sameAsNext = next && next.from === m.from && next.created - m.created <= 30 * 60 * 1000 && (!next.re || next.re === lastRe);
-    html += `<div class="msg ${mine ? "me" : "them"} ${sameAsPrev ? "join-prev" : ""} ${sameAsNext ? "join-next" : ""} ${m.pending ? "pending" : ""}">${esc(m.text)}</div>`;
-    prev = m;
-  });
-
-  const stick = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 120 || !thread.dataset.ready;
-  thread.innerHTML = html;
-  if (stick) thread.scrollTop = thread.scrollHeight;
-  thread.dataset.ready = "1";
-}
-
-function markRead(){
-  if (!current || !user) return;
-  const entry = chats[current.id];
-  if (entry && entry.unread && !markingRead){
-    markingRead = true;
-    api("/messages/read", { to: current.uid }).catch(() => {}).finally(() => { markingRead = false; });
-  }
-}
-
-input.addEventListener("input", () => { sendBtn.disabled = !input.value.trim(); });
-
-$("composer").addEventListener("submit", async e => {
-  e.preventDefault();
-  const text = input.value.trim();
-  if (!text || !current || !user || sending) return;
-  sending = true;
-
-  const other = current.uid, now = Date.now();
-  const key = "tmp" + now;                                  // placeholder until the live update arrives
-  const msg = { from: user.uid, text, created: now };
-  if (current.product) msg.re = current.product;           // shown while sending; the server sets the real tag
-  const postId = current.postId || null;
-
-  input.value = ""; sendBtn.disabled = true;
-  loadedMessages = [...loadedMessages, { ...msg, id: key, pending: true }];
-  renderThread();
-
-  try {
-    await api("/messages/send", { to: other, text, post: postId });
-    current.product = ""; current.postId = null;            // only the first message carries it
-  } catch (err) {
-    console.error(err);
-    loadedMessages = loadedMessages.filter(m => m.id !== key);
-    renderThread();
-    input.value = text; sendBtn.disabled = false;
-    toast(err.message);
-  }
-  sending = false;
-  input.focus();
-});
-
-/* ---------- OPEN A CHAT FROM A POST (messages.html?to=<uid>&post=<postId>) ---------- */
-async function handleUrl(){
-  if (urlHandled) return;
-  urlHandled = true;
-  const params = new URLSearchParams(location.search);
-  const to = params.get("to"), postId = params.get("post");
-  if (!to) return;
-  if (to === user.uid){ toast("That's your own post."); history.replaceState(null, "", "messages.html"); return; }
-
-  const id = chatIdFor(user.uid, to);
-  let name = chats[id] && chats[id].withName, product = "";
-  if (postId){
-    try {
-      const snap = await get(ref(db, "posts/" + postId));
-      const post = snap.val();
-      if (post && post.uid === to){ name = post.author || name; product = post.product || ""; }
-    } catch (e) { console.error(e); }
-  }
-  history.replaceState(null, "", "messages.html");
-  openChat({ id, uid: to, name: name || "GoNetwork user", product, postId: postId || null }, false);
-}
-
-/* ---------- LOGIN STATE ---------- */
-onAuthStateChanged(auth, async current_ => {
-  user = current_;
-  if (stopInbox){ stopInbox(); stopInbox = null; }
-  if (stopMessages){ stopMessages(); stopMessages = null; }
-  current = null; chats = {};
-
-  if (!user){
-    app.style.visibility = "hidden"; app.style.display = "none";
-    $("guest").style.display = "block";
-    document.body.classList.remove("in-chat");
-    return;
-  }
-  $("guest").style.display = "none";
-  app.style.display = "grid"; app.style.visibility = "visible";
-
-  myName = user.displayName || (user.email ? user.email.split("@")[0] : "GoNetwork user");
-  try {
-    const snap = await get(ref(db, "users/" + user.uid));
-    const p = snap.val();
-    if (p && p.name) myName = p.name;
-  } catch (e) { console.error(e); }
-
-  listEl.innerHTML = `<div class="empty"><p>Loading…</p></div>`;
-  stopInbox = onValue(ref(db, "userChats/" + user.uid), snap => {
-    chats = snap.val() || {};
-    renderInbox();
-    if (current) markRead();
-    handleUrl();
-  }, err => {
-    console.error(err);
-    listEl.innerHTML = `<div class="empty"><h3>Couldn't load messages</h3><p>Check your internet connection and the Firebase database rules, then refresh.</p></div>`;
-  });
-});
-
-/* ---------- LOGIN / SIGN UP FORM ---------- */
-const authForm = $("authForm"), authErr = $("authErr"), authGo = $("authGo");
-let mode = "login";
-const authMessages = {
-  "auth/email-already-in-use": "This email already has an account. Try logging in.",
-  "auth/invalid-email": "That email address does not look right.",
-  "auth/weak-password": "Password is too weak. Use at least 6 characters.",
-  "auth/invalid-credential": "Wrong email or password.",
-  "auth/user-not-found": "No account with this email. Try signing up.",
-  "auth/wrong-password": "Wrong email or password.",
-  "auth/too-many-requests": "Too many tries. Please wait a bit and try again.",
-  "auth/network-request-failed": "Network problem. Check your internet and try again.",
-  "auth/operation-not-allowed": "Email sign-in is not turned on in Firebase yet.",
-  "auth/unauthorized-domain": "This website address is not allowed in Firebase yet."
-};
-function setMode(m){
-  mode = m;
-  const su = m === "signup";
-  authForm.classList.toggle("is-signup", su);
-  $("authName").required = su;
-  $("authTitle").textContent = su ? "Create an account" : "Log in to see your messages";
-  authGo.textContent = su ? "Create account" : "Log in";
-  authErr.textContent = "";
-  $("authSwitch").innerHTML = su
-    ? 'Already have an account? <button type="button" data-m="login">Log in</button>'
-    : 'New here? <button type="button" data-m="signup">Create an account</button>';
-}
-$("authSwitch").addEventListener("click", e => { const m = e.target.dataset && e.target.dataset.m; if (m) setMode(m); });
-setMode("login");
-
-authForm.addEventListener("submit", async e => {
-  e.preventDefault();
-  authErr.textContent = "";
-  const label = authGo.textContent;
-  authGo.disabled = true; authGo.textContent = "Please wait…";
-  try {
-    const email = $("authEmail").value.trim(), password = $("authPass").value;
-    if (mode === "signup"){
-      const name = $("authName").value.trim();
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-      try {
-        await updateProfile(cred.user, { displayName: name });
-        await api("/home/profile", { name });
-      } catch (err) { console.error(err); }
-    } else {
-      await signInWithEmailAndPassword(auth, email, password);
-    }
-  } catch (err) {
-    authErr.textContent = authMessages[err && err.code] || "Something went wrong. Please try again.";
-    authGo.textContent = label;
-  }
-  authGo.disabled = false;
-});
-
-/* keep "5m / 2h" labels fresh */
-setInterval(() => { if (user && !current) renderInbox(); }, 60000);
-</script>
+<script type="module" src="assets/messages.js"></script>
+<script src="assets/a11y.js" defer></script>
 </body>
 </html>

@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,247 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Create Post - GoNetwork</title>
 
-<style>
-:root {
-  --blue: #168BCE;
-  --blue-dark: #0875B5;
-  --text: #202B30;
-  --muted: #758187;
-  --line: #E4E9EB;
-  --bg: #FFFFFF;
-}
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-body {
-  font-family: Arial, Helvetica, sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  min-height: 100vh;
-}
-
-header {
-  height: 70px;
-  padding: 0 6%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-}
-
-.logo {
-  font-size: 25px;
-  font-weight: 800;
-  letter-spacing: -1px;
-  color: var(--blue);
-}
-
-.back {
-  text-decoration: none;
-  color: #45545B;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-main {
-  width: 100%;
-  max-width: 850px;
-  margin: 35px auto;
-  padding: 0 25px 50px;
-}
-
-.heading {
-  margin-bottom: 35px;
-}
-
-.heading h1 {
-  font-size: 29px;
-  margin-bottom: 9px;
-  color: #17252B;
-}
-
-.heading p {
-  color: var(--muted);
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-.field {
-  margin-bottom: 26px;
-}
-
-label {
-  display: block;
-  font-size: 15px;
-  font-weight: 700;
-  margin-bottom: 10px;
-  color: #27343A;
-}
-
-input, select, textarea {
-  width: 100%;
-  padding: 15px 14px;
-  border: 1px solid #DCE3E6;
-  border-radius: 9px;
-  outline: none;
-  font-family: inherit;
-  font-size: 15px;
-  color: #253238;
-  background: white;
-  transition: border .2s;
-}
-
-input:focus, select:focus, textarea:focus {
-  border-color: var(--blue);
-}
-
-input::placeholder, textarea::placeholder {
-  color: #A0AAAE;
-}
-
-textarea {
-  min-height: 125px;
-  resize: vertical;
-  line-height: 1.6;
-}
-
-.row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-}
-
-.hint {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 7px;
-}
-
-.dealer-line {
-  margin: 34px 0;
-  padding: 17px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  font-size: 14px;
-  color: #5F6B70;
-}
-
-.dealer-line a {
-  color: var(--blue-dark);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.dealer-line a:hover {
-  text-decoration: underline;
-}
-
-.publish {
-  width: 100%;
-  padding: 16px;
-  border: none;
-  border-radius: 9px;
-  background: var(--blue);
-  color: white;
-  font-size: 16px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background .2s;
-}
-
-.publish:hover {
-  background: var(--blue-dark);
-}
-
-.publish:disabled {
-  opacity: .75;
-  cursor: wait;
-}
-
-.spin {
-  display: inline-block;
-  width: 15px;
-  height: 15px;
-  margin-right: 10px;
-  vertical-align: -2px;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: spin .7s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-
-.publish.done { background: #269775; }
-
-.status {
-  min-height: 20px;
-  margin: 0 0 12px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--muted);
-}
-.status.error { color: #B3382C; }
-fieldset { border: 0; min-width: 0; }
-
-.auth-box, .checking {
-  padding: 26px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #F7FAFB;
-}
-
-.checking { color: var(--muted); font-size: 15px; }
-.auth-box { display: none; }
-.auth-box h2 { font-size: 20px; margin-bottom: 8px; color: #17252B; }
-.auth-box > p { font-size: 14px; color: var(--muted); margin-bottom: 22px; line-height: 1.5; }
-.signup-only { display: none; }
-.is-signup .signup-only { display: block; }
-.form-error { min-height: 18px; margin: -10px 0 12px; font-size: 13px; font-weight: 700; color: #B3382C; }
-.auth-switch { margin-top: 16px; font-size: 14px; color: var(--muted); text-align: center; }
-.auth-switch button { border: 0; background: none; color: var(--blue-dark); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
-.publish:disabled { cursor: wait; }
-
-@media(max-width: 600px) {
-  header {
-    padding: 0 20px;
-  }
-
-  main {
-    margin-top: 27px;
-    padding: 0 20px 40px;
-  }
-
-  .heading h1 {
-    font-size: 25px;
-  }
-
-  .row {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-}
-</style>
+<link rel="stylesheet" href="assets/post.css">
+<link rel="stylesheet" href="assets/a11y.css">
 </head>
 
 <body>
+<a class="skip-link" href="#main">Skip to main content</a>
 
 <header>
   <div class="logo">GoNetwork</div>
   <a href="home.html" class="back">← Back to Home</a>
 </header>
 
-<main>
+<main id="main" tabindex="-1">
 
   <div class="heading">
     <h1>Create a post</h1>
     <p>Tell people what you're looking to buy. Connect with others and make group buying easier.</p>
   </div>
 
-  <div class="checking" id="checking">Checking your login...</div>
+  <div class="checking" id="checking" role="status">Checking your login...</div>
 
   <div class="auth-box" id="authBox">
     <h2 id="authTitle">Log in to post</h2>
@@ -272,6 +50,7 @@ fieldset { border: 0; min-width: 0; }
 
   <form id="postForm" style="display:none">
   <fieldset id="postFields">
+    <legend class="sr-only">Post details</legend>
 
     <div class="field">
       <label for="category">Product Category *</label>
@@ -297,6 +76,7 @@ fieldset { border: 0; min-width: 0; }
         type="text"
         id="product"
         list="productSuggestions"
+        aria-describedby="productHint"
         placeholder="e.g. iPhone 17, Tata Nexon, Cement"
         required
       >
@@ -326,7 +106,7 @@ fieldset { border: 0; min-width: 0; }
         <option value="Air Conditioner">
       </datalist>
 
-      <div class="hint">You can type any product or model name.</div>
+      <div class="hint" id="productHint">You can type any product or model name.</div>
     </div>
 
     <div class="row">
@@ -379,192 +159,8 @@ fieldset { border: 0; min-width: 0; }
 
 </main>
 
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+<script type="module" src="assets/post.js"></script>
 
-const firebaseConfig = {
-  apiKey: "AIzaSyBcLX7dcMjK3CWrmWydS0KBMurNArcAK6g",
-  authDomain: "ai-atricle-hackathon-project.firebaseapp.com",
-  databaseURL: "https://ai-atricle-hackathon-project-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "ai-atricle-hackathon-project",
-  storageBucket: "ai-atricle-hackathon-project.firebasestorage.app",
-  messagingSenderId: "428626180691",
-  appId: "1:428626180691:web:f5cc880da51882bb4464a6",
-  measurementId: "G-CEM4SLJDZ9"
-};
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getDatabase(app);
-
-/* Every change to data goes through the Python backend (/api/...), which checks everything.
-   Pages only READ from Firebase directly. */
-// Address of your deployed backend (no slash at the end). "" = same site.
-const API_BASE = "https://gonetwork-backend.vercel.app";
-async function api(path, body){
-  const current = auth.currentUser;
-  if (!current) throw new Error("Please log in first.");
-  const token = await current.getIdToken();
-  let res;
-  try {
-    res = await fetch(API_BASE + "/api" + path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify(body || {})
-    });
-  } catch (e) {
-    throw new Error("Can't reach the server. Check your internet and try again.");
-  }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
-  return data;
-}
-
-
-const form = document.getElementById("postForm");
-const publishBtn = document.getElementById("publishBtn");
-const fields = document.getElementById("postFields");
-const statusLine = document.getElementById("postStatus");
-let publishing = false;
-const authBox = document.getElementById("authBox");
-const checking = document.getElementById("checking");
-let user = null;
-let profile = {};
-
-/* ---------- who is logged in? ---------- */
-onAuthStateChanged(auth, async current => {
-  user = current;
-  checking.style.display = "none";
-  authBox.style.display = current ? "none" : "block";
-  form.style.display = current ? "block" : "none";
-  profile = {};
-  if (current) {
-    try {
-      const snap = await get(ref(db, "users/" + current.uid));
-      profile = snap.val() || {};
-      const loc = document.getElementById("location");
-      if (!loc.value && profile.location) loc.value = profile.location;   // save typing
-    } catch (e) { console.error(e); }
-  }
-});
-
-/* ---------- publish ---------- */
-form.addEventListener("submit", async function (event) {
-  event.preventDefault();
-  if (!user) return;
-
-  if (publishing) return;                       // never send the same post twice
-
-  const category = document.getElementById("category").value.trim();
-  const product = document.getElementById("product").value.trim();
-  const location = document.getElementById("location").value.trim();
-  const priceNumber = Number(document.getElementById("price").value);
-  const details = document.getElementById("details").value.trim();
-
-  if (!category || !product || !location || !details || !(priceNumber > 0)) {
-    setStatus("Please fill in all required fields.", true);
-    return;
-  }
-
-  publishing = true;
-  fields.disabled = true;                        // lock the form (your text stays in the boxes)
-  publishBtn.innerHTML = '<span class="spin"></span>Publishing…';
-  setStatus("Publishing your post…");
-  const slowTimer = setTimeout(() => setStatus("Still working… the server may be waking up, please wait a few seconds."), 4000);
-
-  try {
-    await api("/post/create", { category, product, location, price: priceNumber, details });
-    clearTimeout(slowTimer);
-    publishBtn.classList.add("done");
-    publishBtn.textContent = "✓ Published";
-    setStatus("Your post is live. Taking you home…");
-    setTimeout(() => { window.location.href = "home.html"; }, 700);
-  } catch (error) {
-    clearTimeout(slowTimer);
-    console.error(error);
-    setStatus(error.message || "Could not publish your post. Please try again.", true);
-    resetForm();
-  }
-});
-
-function setStatus(text, isError) {
-  statusLine.textContent = text;
-  statusLine.classList.toggle("error", !!isError);
-}
-function resetForm() {
-  publishing = false;
-  fields.disabled = false;
-  publishBtn.classList.remove("done");
-  publishBtn.textContent = "Publish Post";
-}
-// coming back with the Back button should not show a stuck "Published" button
-addEventListener("pageshow", event => { if (event.persisted) { resetForm(); setStatus(""); } });
-
-/* ---------- login / sign up (shown only to guests) ---------- */
-const authForm = document.getElementById("authForm");
-const authErr = document.getElementById("authErr");
-const authGo = document.getElementById("authGo");
-let mode = "login";
-
-const authMessages = {
-  "auth/email-already-in-use": "This email already has an account. Try logging in.",
-  "auth/invalid-email": "That email address does not look right.",
-  "auth/weak-password": "Password is too weak. Use at least 6 characters.",
-  "auth/invalid-credential": "Wrong email or password.",
-  "auth/user-not-found": "No account with this email. Try signing up.",
-  "auth/wrong-password": "Wrong email or password.",
-  "auth/too-many-requests": "Too many tries. Please wait a bit and try again.",
-  "auth/network-request-failed": "Network problem. Check your internet and try again.",
-  "auth/operation-not-allowed": "Email sign-in is not turned on in Firebase yet.",
-  "auth/unauthorized-domain": "This website address is not allowed in Firebase yet."
-};
-
-function setMode(m) {
-  mode = m;
-  const signup = m === "signup";
-  authForm.classList.toggle("is-signup", signup);
-  document.getElementById("authName").required = signup;
-  document.getElementById("authTitle").textContent = signup ? "Create an account to post" : "Log in to post";
-  authGo.textContent = signup ? "Create account" : "Log in";
-  authErr.textContent = "";
-  document.getElementById("authSwitch").innerHTML = signup
-    ? 'Already have an account? <button type="button" data-m="login">Log in</button>'
-    : 'New here? <button type="button" data-m="signup">Create an account</button>';
-}
-document.getElementById("authSwitch").addEventListener("click", e => {
-  const m = e.target.dataset && e.target.dataset.m;
-  if (m) setMode(m);
-});
-setMode("login");
-
-authForm.addEventListener("submit", async event => {
-  event.preventDefault();
-  authErr.textContent = "";
-  const label = authGo.textContent;
-  authGo.disabled = true;
-  authGo.textContent = "Please wait…";
-  try {
-    const email = document.getElementById("authEmail").value.trim();
-    const password = document.getElementById("authPass").value;
-    if (mode === "signup") {
-      const name = document.getElementById("authName").value.trim();
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-      try {
-        await updateProfile(cred.user, { displayName: name });
-        await api("/home/profile", { name });
-      } catch (e) { console.error(e); }
-    } else {
-      await signInWithEmailAndPassword(auth, email, password);
-    }
-    // onAuthStateChanged now swaps the login box for the post form
-  } catch (e) {
-    authErr.textContent = authMessages[e && e.code] || "Something went wrong. Please try again.";
-    authGo.textContent = label;
-  }
-  authGo.disabled = false;
-});
-</script>
-
+<script src="assets/a11y.js" defer></script>
 </body>
 </html>

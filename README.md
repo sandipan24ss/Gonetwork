@@ -39,7 +39,7 @@ New posts and messages show up without refreshing the page.
 - After login, Firebase gives the user a **login token**, a short-lived proof of who they are.
 
 **Changing anything (through the backend):**
-Each page has a small `api()` helper. When you tap a button, it:
+Every page uses the shared `api()` helper from `assets/core.js`. When you tap a button, it:
 1. gets your login token,
 2. sends your request to the backend with the token,
 3. shows the backend's answer, or a clear message if something went wrong.
@@ -53,10 +53,10 @@ Browser page  ◀──(3) answer ─────────────── 
        └──────(2) live updates (read only)──────┘
 ```
 
-**The backend address** is one line at the top of the `api()` helper in `home.html`, `post.html` and `messages.html`:
+**The backend address and the Firebase settings** live in one file, `assets/core.js`, which every page imports:
 
 ```js
-const API_BASE = "https://gonetwork-backend.vercel.app";   // no "/" at the end
+export const API_BASE = "https://gonetwork-backend.vercel.app";   // no "/" at the end
 ```
 
 **Actions that go through the backend:**
@@ -169,3 +169,14 @@ Only the backend can write, because the Firebase Admin key bypasses the rules an
 - Who is interested in a post is stored inside the public post. The count is shown, but the ids are technically readable. Planned fix: keep them in a private place.
 - The backend was tested with a fake database and direct request tests (101 checks). Test the live site yourself after each deploy: sign up, post, message, show interest.
 - The per-IP throttle is per server instance. The per-user limits in the database are the main protection.
+
+---
+
+## 6. Shared files and accessibility
+
+- `assets/<page>.js` and `assets/<page>.css`: the code and styles of each page (the HTML files only hold the markup).
+- `assets/utils.js`: small tested helpers (`esc`, `initials`, `timeAgo`) and `bindActions` (replaces inline `onclick`).
+- `npm test` runs the helper tests in `tests/`.
+- `assets/core.js`: Firebase setup, `api()` helper, login error texts (one copy for all pages).
+- `assets/a11y.js` + `assets/a11y.css`: labels, dialog focus handling, focus kept after list re-renders, focus ring, reduced motion.
+- The pages are loaded as ES modules, so open them through a web server (Vercel, or `npx serve`), not by double-clicking the file.
