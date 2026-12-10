@@ -8,9 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/index.css">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23066f87'/%3E%3Ctext x='16' y='23' font-size='20' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/a11y.css">
 </head>
 <body>
+
+<a class="skip-link" href="#main">Skip to main content</a>
 
 <canvas id="space" aria-hidden="true"></canvas>
 <button type="button" class="motion-toggle" id="motionBtn" aria-pressed="false">Pause animation</button>
@@ -19,7 +23,7 @@
   <div class="wrap">
     <nav>
       <a href="#" class="logo"><i><b></b><b></b><b></b></i>gonetwork</a>
-      <a href="loginsignup.html" class="nav-link">Log in →</a>
+      <a href="#login" class="nav-link">Log in →</a>
     </nav>
   </div>
   <div class="wrap hero-body">
@@ -31,7 +35,7 @@
     <p class="lead">Want to buy something? Find others who want <strong>the same thing</strong>, join them, and ask for a lower price as one group.</p>
     <div class="btns">
       <a href="home.html" class="btn btn-main">Continue without login <span class="arr">→</span></a>
-      <a href="loginsignup.html" class="btn btn-line">Login / Sign up</a>
+      <a href="#login" class="btn btn-line">Login / Sign up</a>
     </div>
   </div>
   <a href="#idea" class="scroll-hint" aria-label="Scroll down">Scroll
@@ -39,7 +43,7 @@
   </a>
 </header>
 
-<main id="main">
+<main id="main" tabindex="-1">
 <section class="light" id="idea">
   <div class="wrap split">
     <div>
@@ -114,7 +118,7 @@
     <p>Look at buying groups now, or make an account and post what you need.</p>
     <div class="btns">
       <a href="home.html" class="btn btn-main">Continue without login <span class="arr">→</span></a>
-      <a href="loginsignup.html" class="btn btn-line">Login / Sign up</a>
+      <a href="#login" class="btn btn-line">Login / Sign up</a>
     </div>
     <p class="motto"><b>Connect</b> buyers · <b>Combine</b> demand · <b>Negotiate</b> better prices</p>
   </div>

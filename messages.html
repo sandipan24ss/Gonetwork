@@ -8,11 +8,15 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
 <link rel="stylesheet" href="assets/messages.css">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23066f87'/%3E%3Ctext x='16' y='23' font-size='20' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/a11y.css">
 </head>
 <body>
 
-<div class="app" id="app" role="main" style="visibility:hidden">
+<a class="skip-link" href="#main">Skip to main content</a>
+
+<div class="app" id="app" style="visibility:hidden;display:none">
 
   <!-- INBOX -->
   <section class="pane list-pane" id="listPane">
@@ -54,7 +58,14 @@
 </div>
 
 <!-- LOGIN (guests only) -->
-<div class="guest" id="guest" role="main">
+<div class="auth-checking" id="authChecking" role="status" aria-busy="true">
+  <p>Checking your login…</p>
+  <span class="skel skel-line" style="margin-top:18px"></span>
+  <span class="skel skel-line" style="width:70%"></span>
+</div>
+
+<span id="main" tabindex="-1"></span>
+<main class="guest" id="guest" tabindex="-1" style="display:block">
   <h2 id="authTitle">Log in to see your messages</h2>
   <p>Messages are only for people with an account. You can still browse posts without one.</p>
   <form id="authForm">
@@ -66,7 +77,7 @@
   </form>
   <p class="auth-switch" id="authSwitch"></p>
   <p class="auth-switch"><a href="home.html" style="color:var(--teal);font-weight:700">← Back to home</a></p>
-</div>
+</main>
 
 <nav class="bottom-nav">
   <a class="nav-btn" href="home.html">

@@ -8,6 +8,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
 <link rel="stylesheet" href="assets/home.css">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23066f87'/%3E%3Ctext x='16' y='23' font-size='20' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/a11y.css">
 </head>
 
@@ -23,9 +25,9 @@
   <div class="header-right">
     <div class="location-chip">
       <span>⌖</span>
-      <span id="headerLocation">Guest</span>
+      <span id="headerLocation">Checking…</span>
     </div>
-    <button class="avatar" id="headerAvatar" aria-label="Your profile" data-action="showPage" data-arg="profile">?</button>
+    <button class="avatar" id="headerAvatar" aria-label="Checking your login" data-action="showPage" data-arg="profile">…</button>
   </div>
 </header>
 
@@ -46,14 +48,17 @@
   <div class="categories">
     <button class="category-btn active" data-action="setCategory" data-arg="All">All</button>
     <button class="category-btn" data-action="setCategory" data-arg="Buyer">Buyers</button>
-    <button class="category-btn" data-action="setCategory" data-arg="Dealer">Dealers</button>
     <button class="category-btn" data-action="setCategory" data-arg="Electronics">Electronics</button>
     <button class="category-btn" data-action="setCategory" data-arg="Cars">Cars</button>
     <button class="category-btn" data-action="setCategory" data-arg="Furniture">Furniture</button>
+    <button class="category-btn" data-action="setCategory" data-arg="Bikes">Bikes</button>
+    <button class="category-btn" data-action="setCategory" data-arg="Construction">Construction</button>
+    <button class="category-btn" data-action="setCategory" data-arg="Clothing">Clothing</button>
+    <button class="category-btn" data-action="setCategory" data-arg="Agriculture">Agriculture</button>
     <button class="category-btn" data-action="setCategory" data-arg="Other">Others</button>
   </div>
 
-  <div class="feed" id="feed"></div>
+  <div class="feed" id="feed" aria-busy="true"><div class="skel-stack"><div class="skel-card" aria-hidden="true"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line" style="width:80%"></span></div><div class="skel-card" aria-hidden="true"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line" style="width:70%"></span></div></div></div>
 </section>
 
 <section class="page" id="profilePage">
@@ -63,7 +68,14 @@
   </div>
   <div class="profile-area">
 
-    <div id="profileGuest" class="profile-card">
+    <div id="profileChecking" class="profile-card" role="status" aria-busy="true">
+      <span class="sr-only">Checking your login…</span>
+      <span class="skel skel-circle" style="width:75px;height:75px;margin:0 auto 16px"></span>
+      <span class="skel skel-title" style="margin:0 auto 12px"></span>
+      <span class="skel skel-line" style="width:45%;margin:0 auto"></span>
+    </div>
+
+    <div id="profileGuest" class="profile-card" style="display:none">
       <div class="profile-avatar">?</div>
       <h2>You're browsing as a guest</h2>
       <p>Log in or sign up to set up your profile, post, message and show interest.</p>
@@ -90,9 +102,7 @@
         <button type="button" data-action="showMyPosts" class="profile-option">
           <span>My posts</span><span>›</span>
         </button>
-        <a href="dealer.html" class="profile-option">
-          <span class="dealer-link">Register yourself as a dealer</span><span>›</span>
-        </a>
+        <div class="profile-option" style="cursor:default"><span class="dealer-link">Register as a dealer (coming soon)</span></div>
         <button type="button" data-action="logout" class="profile-option">
           <span class="logout-link">Log out</span><span>›</span>
         </button>
@@ -131,19 +141,19 @@
     </div>
     <form id="profileForm">
       <div class="form-group">
-        <label>Your name</label>
+        <label for="editName">Your name</label>
         <input class="form-control" id="editName" required autocomplete="name">
       </div>
       <div class="form-group">
-        <label>Phone number</label>
+        <label for="editPhone">Phone number</label>
         <input class="form-control" id="editPhone" type="tel" required inputmode="tel" autocomplete="tel">
       </div>
       <div class="form-group">
-        <label>Business name <span style="font-weight:500;color:#5d6f71">(optional)</span></label>
+        <label for="editBusiness">Business name <span style="font-weight:500;color:#5d6f71">(optional)</span></label>
         <input class="form-control" id="editBusiness" autocomplete="organization">
       </div>
       <div class="form-group">
-        <label>Location</label>
+        <label for="editLocation">Location</label>
         <input class="form-control" id="editLocation" required placeholder="City, State" autocomplete="address-level2">
       </div>
       <button class="interest-btn" style="width:100%" type="submit">Save changes</button>
@@ -160,15 +170,15 @@
     <p class="auth-note" id="authNote"></p>
     <form id="authForm">
       <div class="form-group signup-only">
-        <label>Your name</label>
+        <label for="authName">Your name</label>
         <input class="form-control" id="authName" autocomplete="name">
       </div>
       <div class="form-group">
-        <label>Email</label>
+        <label for="authEmail">Email</label>
         <input class="form-control" id="authEmail" type="email" required autocomplete="email">
       </div>
       <div class="form-group">
-        <label>Password</label>
+        <label for="authPass">Password</label>
         <input class="form-control" id="authPass" type="password" required minlength="6" autocomplete="current-password">
       </div>
       <p class="form-error" id="authErr" role="alert"></p>

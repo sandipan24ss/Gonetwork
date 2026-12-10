@@ -17,7 +17,7 @@ GoNetwork is a group-buying network. Buyers post what they need, similar buyers 
 | `post.html` | Create a post (needs login). |
 | `messages.html` | Chats between two people, like Instagram messages (needs login). |
 
-Group Buys and Dealer pages are planned and not built yet.
+Group Buys (`group-buys.html`) is built and linked from the navigation on every page. The Dealer page is planned and not built yet.
 
 ---
 
@@ -165,7 +165,7 @@ Only the backend can write, because the Firebase Admin key bypasses the rules an
 
 ## 5. Known limits (honest list)
 
-- Group Buys and Dealer pages are not built yet. The group-buy backend routes exist and have tests, but no page uses them yet.
+- The Dealer page is not built yet. Group Buys **is** built: `group-buys.html` uses the `/group-buys/*` backend routes.
 - Who is interested in a post is stored inside the public post. The count is shown, but the ids are technically readable. Planned fix: keep them in a private place.
 - The backend was tested with a fake database and direct request tests (101 checks). Test the live site yourself after each deploy: sign up, post, message, show interest.
 - The per-IP throttle is per server instance. The per-user limits in the database are the main protection.
@@ -180,3 +180,20 @@ Only the backend can write, because the Firebase Admin key bypasses the rules an
 - `assets/core.js`: Firebase setup, `api()` helper, login error texts (one copy for all pages).
 - `assets/a11y.js` + `assets/a11y.css`: labels, dialog focus handling, focus kept after list re-renders, focus ring, reduced motion.
 - The pages are loaded as ES modules, so open them through a web server (Vercel, or `npx serve`), not by double-clicking the file.
+
+## 7. Checks (run before every push)
+
+```bash
+npm install
+npm run check   # lint + unit tests + smoke + typecheck
+```
+
+- `npm run lint` — ESLint, including `import/named` (a page importing a name the module does not
+  export fails the build, because a missing named export kills the whole page).
+- `npm test` — unit tests for the pure helpers in `assets/utils.js`.
+- `npm run smoke` — no browser needed: checks that every named import resolves inside `assets/`,
+  that every local `href`/`src` in the five HTML pages exists, and that nothing links to a page that
+  does not exist.
+- `npm run typecheck` — `tsc --noEmit` over `assets/utils.js` via `jsconfig.json`.
+- `npm run format` — Prettier for `assets/`, `tests/` and `scripts/`.
+

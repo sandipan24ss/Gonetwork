@@ -7,6 +7,8 @@
 <title>Group Buys - GoNetwork</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/group-buys.css">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23066f87'/%3E%3Ctext x='16' y='23' font-size='20' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/a11y.css">
 </head>
 <body>
@@ -14,7 +16,7 @@
 <div class="app">
 <header class="header">
   <a class="brand" href="home.html"><div class="brand-mark">G</div>GoNetwork</a>
-  <button class="avatar" id="avatar" aria-label="Your profile" data-action="goProfile">?</button>
+  <button class="avatar" id="avatar" aria-label="Checking your login" data-action="goProfile">…</button>
 </header>
 
 <main class="main" id="main" tabindex="-1">
@@ -29,7 +31,7 @@
     <button class="chip" data-action="setFilter" data-arg="joined">Joined</button>
     <button class="chip" data-action="setFilter" data-arg="mine">Started by me</button>
   </div>
-  <div class="feed" id="feed"></div>
+  <div class="feed" id="feed" aria-busy="true"><div class="skel-stack"><div class="skel-card" aria-hidden="true"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line" style="width:80%"></span></div><div class="skel-card" aria-hidden="true"><span class="skel skel-title"></span><span class="skel skel-line"></span><span class="skel skel-line" style="width:70%"></span></div></div></div>
 </main>
 </div>
 
@@ -45,22 +47,22 @@
   <div class="modal">
     <div class="modal-head"><h2>Start a group buy</h2><button class="close" data-action="closeModal" data-arg="createModal" aria-label="Close">×</button></div>
     <form id="createForm">
-      <div class="fg"><label>Category</label>
+      <div class="fg"><label for="gCategory">Category</label>
         <select class="fc" id="gCategory" required>
           <option value="">Select a category</option>
           <option>Electronics</option><option>Mobile Phones &amp; Accessories</option><option>Computers &amp; Accessories</option>
           <option>Cars &amp; Car Accessories</option><option>Bikes &amp; Bike Accessories</option><option>Home Appliances</option>
           <option>Furniture</option><option>Construction Materials</option><option>Clothing</option><option>Agriculture</option><option>Other</option>
         </select></div>
-      <div class="fg"><label>Product</label><input class="fc" id="gProduct" required minlength="2" maxlength="80" placeholder="e.g. iPhone 16"></div>
-      <div class="fg"><label>Location</label><input class="fc" id="gLocation" required minlength="2" maxlength="80" placeholder="City, State"></div>
-      <div class="fg"><label>Target price per item (₹)</label><input class="fc" id="gPrice" required inputmode="numeric" placeholder="e.g. 55000"></div>
+      <div class="fg"><label for="gProduct">Product</label><input class="fc" id="gProduct" required minlength="2" maxlength="80" placeholder="e.g. iPhone 16"></div>
+      <div class="fg"><label for="gLocation">Location</label><input class="fc" id="gLocation" required minlength="2" maxlength="80" placeholder="City, State"></div>
+      <div class="fg"><label for="gPrice">Target price per item (₹)</label><input class="fc" id="gPrice" required inputmode="numeric" placeholder="e.g. 55000"></div>
       <div class="two">
-        <div class="fg"><label>Minimum people</label><input class="fc" id="gMin" type="number" min="2" max="1000" value="5" required></div>
-        <div class="fg"><label>Maximum people</label><input class="fc" id="gMax" type="number" min="2" max="1000" value="20" required></div>
+        <div class="fg"><label for="gMin">Minimum people</label><input class="fc" id="gMin" type="number" min="2" max="1000" value="5" required></div>
+        <div class="fg"><label for="gMax">Maximum people</label><input class="fc" id="gMax" type="number" min="2" max="1000" value="20" required></div>
       </div>
-      <div class="fg"><label>Open for (days)</label><input class="fc" id="gDays" type="number" min="1" max="90" value="14" required></div>
-      <div class="fg"><label>Details</label><textarea class="fc" id="gDetails" required minlength="10" maxlength="1000" placeholder="What are you buying and what do you expect from the group?"></textarea></div>
+      <div class="fg"><label for="gDays">Open for (days)</label><input class="fc" id="gDays" type="number" min="1" max="90" value="14" required></div>
+      <div class="fg"><label for="gDetails">Details</label><textarea class="fc" id="gDetails" required minlength="10" maxlength="1000" placeholder="What are you buying and what do you expect from the group?"></textarea></div>
       <div class="hint" id="gHint"></div>
       <p class="err" id="gErr" role="alert"></p>
       <div class="two">
@@ -91,9 +93,9 @@
     <div class="modal-head"><h2 id="authTitle">Log in</h2><button class="close" data-action="closeModal" data-arg="authModal" aria-label="Close">×</button></div>
     <p class="note" id="authNote"></p>
     <form id="authForm">
-      <div class="fg signup-only"><label>Your name</label><input class="fc" id="authName" autocomplete="name"></div>
-      <div class="fg"><label>Email</label><input class="fc" id="authEmail" type="email" required autocomplete="email"></div>
-      <div class="fg"><label>Password</label><input class="fc" id="authPass" type="password" required minlength="6" autocomplete="current-password"></div>
+      <div class="fg signup-only"><label for="authName">Your name</label><input class="fc" id="authName" autocomplete="name"></div>
+      <div class="fg"><label for="authEmail">Email</label><input class="fc" id="authEmail" type="email" required autocomplete="email"></div>
+      <div class="fg"><label for="authPass">Password</label><input class="fc" id="authPass" type="password" required minlength="6" autocomplete="current-password"></div>
       <p class="err" id="authErr" role="alert"></p>
       <button class="btn btn-main" style="width:100%;padding:14px" type="submit" id="authGo">Log in</button>
     </form>

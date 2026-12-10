@@ -1,0 +1,23 @@
+import js from "@eslint/js";
+import globals from "globals";
+import importPlugin from "eslint-plugin-import";
+
+export default [
+  js.configs.recommended,
+  {
+    files: ["assets/**/*.js"],
+    languageOptions: { ecmaVersion: 2023, sourceType: "module", globals: { ...globals.browser } },
+    plugins: { import: importPlugin },
+    rules: {
+      "no-unused-vars": ["warn", { args: "none" }],
+      /* a missing named export kills the whole ES module, so the page renders nothing */
+      "import/named": "error",
+      "import/no-unresolved": ["error", { ignore: ["^https?://"] }],
+    },
+  },
+  { files: ["assets/a11y.js"], languageOptions: { sourceType: "script" } },
+  {
+    files: ["tests/**/*.mjs", "scripts/**/*.mjs"],
+    languageOptions: { globals: { ...globals.node, document: "readonly" } },
+  },
+];
