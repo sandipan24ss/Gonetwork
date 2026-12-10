@@ -4,34 +4,53 @@
 (() => {
   "use strict";
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const TABBABLE = 'a[href],button,input:not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
-  const visible = el => !el.disabled && el.offsetParent !== null;
+  const TABBABLE =
+    'a[href],button,input:not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
+  const visible = (el) => !el.disabled && el.offsetParent !== null;
   let uid = 0;
 
   /* ---------- names, labels, states ---------- */
   function decorate() {
-    $$(".nav-icon,.search-icon,.brand-mark,.create-circle,.profile-avatar,.empty .ring,.location-chip > span:first-child,.profile-option > span:last-child")
-      .forEach(el => el.setAttribute("aria-hidden", "true"));
-    $$("label:not([for])").forEach(label => {
+    $$(
+      ".nav-icon,.search-icon,.brand-mark,.create-circle,.profile-avatar,.empty .ring,.location-chip > span:first-child,.profile-option > span:last-child",
+    ).forEach((el) => el.setAttribute("aria-hidden", "true"));
+    $$("label:not([for])").forEach((label) => {
       if (label.querySelector("input,select,textarea")) return;
       const field = label.closest(".form-group,.fg,.field")?.querySelector("input,select,textarea");
       if (!field) return;
       field.id ||= "gn-field-" + ++uid;
       label.htmlFor = field.id;
     });
-    $$(".close-btn,.close").forEach(b => b.hasAttribute("aria-label") || b.setAttribute("aria-label", "Close"));
-    $$("input[type=search]:not([aria-label])").forEach(i => i.setAttribute("aria-label", i.placeholder || "Search"));
-    $$(".categories,.chips").forEach(g => { g.setAttribute("role", "group"); g.setAttribute("aria-label", "Filters"); });
-    $$(".category-btn,.chip").forEach(b => b.setAttribute("aria-pressed", String(b.classList.contains("active"))));
-    $$(".bottom-nav").forEach(n => n.setAttribute("aria-label", "Main navigation"));
-    $$(".nav-btn").forEach(b => b.classList.contains("active") ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+    $$(".close-btn,.close").forEach(
+      (b) => b.hasAttribute("aria-label") || b.setAttribute("aria-label", "Close"),
+    );
+    $$("input[type=search]:not([aria-label])").forEach((i) =>
+      i.setAttribute("aria-label", i.placeholder || "Search"),
+    );
+    $$(".categories,.chips").forEach((g) => {
+      g.setAttribute("role", "group");
+      g.setAttribute("aria-label", "Filters");
+    });
+    $$(".category-btn,.chip").forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.classList.contains("active"))),
+    );
+    $$(".bottom-nav").forEach((n) => n.setAttribute("aria-label", "Main navigation"));
+    $$(".nav-btn").forEach((b) =>
+      b.classList.contains("active")
+        ? b.setAttribute("aria-current", "page")
+        : b.removeAttribute("aria-current"),
+    );
   }
 
   /* ---------- dialogs ---------- */
   const DIALOGS = [
-    { host: ".modal-overlay,.overlay", panel: ".modal", isOpen: h => h.classList.contains("show") },
-    { host: ".chat", panel: null, isOpen: h => h.classList.contains("show") },
-    { host: "#sheet", panel: null, isOpen: () => document.body.classList.contains("sheet-open") }
+    {
+      host: ".modal-overlay,.overlay",
+      panel: ".modal",
+      isOpen: (h) => h.classList.contains("show"),
+    },
+    { host: ".chat", panel: null, isOpen: (h) => h.classList.contains("show") },
+    { host: "#sheet", panel: null, isOpen: () => document.body.classList.contains("sheet-open") },
   ];
   let active = null;
 
@@ -48,45 +67,72 @@
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-modal", "true");
     const heading = panel.querySelector("h2");
-    if (heading) { heading.id ||= "gn-dialog-" + ++uid; panel.setAttribute("aria-labelledby", heading.id); }
+    if (heading) {
+      heading.id ||= "gn-dialog-" + ++uid;
+      panel.setAttribute("aria-labelledby", heading.id);
+    }
     for (const el of document.body.children) {
-      if (el === host || el.contains(host) || el.id === "toast" || el.tagName === "SCRIPT" || el.inert) continue;
+      if (
+        el === host ||
+        el.contains(host) ||
+        el.id === "toast" ||
+        el.tagName === "SCRIPT" ||
+        el.inert
+      )
+        continue;
       el.inert = true;
       active.inerted.push(el);
     }
     requestAnimationFrame(() => {
-      const first = $$("input,select,textarea", panel).find(visible) || $$(TABBABLE, panel).find(visible);
+      const first =
+        $$("input,select,textarea", panel).find(visible) || $$(TABBABLE, panel).find(visible);
       if (first) first.focus();
-      else { panel.tabIndex = -1; panel.focus(); }
+      else {
+        panel.tabIndex = -1;
+        panel.focus();
+      }
     });
   }
   function deactivate() {
     const { trigger, inerted } = active;
     active = null;
-    inerted.forEach(el => { el.inert = false; });
+    inerted.forEach((el) => {
+      el.inert = false;
+    });
     if (trigger && trigger !== document.body && document.contains(trigger)) trigger.focus();
   }
-  document.addEventListener("keydown", e => {
+  document.addEventListener("keydown", (e) => {
     if (e.key !== "Tab" || !active) return;
     const items = $$(TABBABLE, active.panel).filter(visible);
     if (!items.length) return;
-    const first = items[0], last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    const first = items[0],
+      last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
   });
 
   /* ---------- keep keyboard focus when a list re-renders ---------- */
   const KEEP = "#feed,#membersView,#chatList";
-  const sig = el => el.dataset.action ? el.dataset.action + ":" + (el.dataset.arg || "") : el.dataset.id || el.textContent.trim();
+  const sig = (el) =>
+    el.dataset.action
+      ? el.dataset.action + ":" + (el.dataset.arg || "")
+      : el.dataset.id || el.textContent.trim();
   let kept = null;
-  document.addEventListener("focusin", e => {
+  document.addEventListener("focusin", (e) => {
     const host = e.target.closest && e.target.closest(KEEP);
     kept = host && e.target !== host ? { host: "#" + host.id, key: sig(e.target) } : null;
   });
-  document.addEventListener("pointerdown", e => { if (!e.target.closest(KEEP)) kept = null; });
+  document.addEventListener("pointerdown", (e) => {
+    if (!e.target.closest(KEEP)) kept = null;
+  });
   function restoreFocus() {
     if (!kept || document.activeElement !== document.body) return;
-    const match = $$(kept.host + " button," + kept.host + " a").find(el => sig(el) === kept.key);
+    const match = $$(kept.host + " button," + kept.host + " a").find((el) => sig(el) === kept.key);
     if (match) match.focus({ preventScroll: true });
   }
 
@@ -96,11 +142,22 @@
     queued = false;
     decorate();
     const open = findOpen();
-    if (open && (!active || active.host !== open.host)) { if (active) deactivate(); activate(open); }
-    else if (!open && active) deactivate();
+    if (open && (!active || active.host !== open.host)) {
+      if (active) deactivate();
+      activate(open);
+    } else if (!open && active) deactivate();
     restoreFocus();
   }
-  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(sync); } })
-    .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(() => {
+    if (!queued) {
+      queued = true;
+      requestAnimationFrame(sync);
+    }
+  }).observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["class"],
+  });
   sync();
 })();

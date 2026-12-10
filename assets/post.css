@@ -1,10 +1,10 @@
 :root {
   --blue: #0b6fa8;
-  --blue-dark: #0875B5;
-  --text: #202B30;
+  --blue-dark: #0875b5;
+  --text: #202b30;
   --muted: #5a676c;
-  --line: #E4E9EB;
-  --bg: #FFFFFF;
+  --line: #e4e9eb;
+  --bg: #ffffff;
 }
 
 * {
@@ -38,7 +38,7 @@ header {
 
 .back {
   text-decoration: none;
-  color: #45545B;
+  color: #45545b;
   font-size: 14px;
   font-weight: 600;
 }
@@ -57,7 +57,7 @@ main {
 .heading h1 {
   font-size: 29px;
   margin-bottom: 9px;
-  color: #17252B;
+  color: #17252b;
 }
 
 .heading p {
@@ -75,27 +75,32 @@ label {
   font-size: 15px;
   font-weight: 700;
   margin-bottom: 10px;
-  color: #27343A;
+  color: #27343a;
 }
 
-input, select, textarea {
+input,
+select,
+textarea {
   width: 100%;
   padding: 15px 14px;
-  border: 1px solid #DCE3E6;
+  border: 1px solid #dce3e6;
   border-radius: 9px;
   outline: none;
   font-family: inherit;
   font-size: 15px;
   color: #253238;
   background: white;
-  transition: border .2s;
+  transition: border 0.2s;
 }
 
-input:focus, select:focus, textarea:focus {
+input:focus,
+select:focus,
+textarea:focus {
   border-color: var(--blue);
 }
 
-input::placeholder, textarea::placeholder {
+input::placeholder,
+textarea::placeholder {
   color: #6b777c;
 }
 
@@ -123,7 +128,7 @@ textarea {
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   font-size: 14px;
-  color: #5F6B70;
+  color: #5f6b70;
 }
 
 .dealer-line a {
@@ -146,7 +151,7 @@ textarea {
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
-  transition: background .2s;
+  transition: background 0.2s;
 }
 
 .publish:hover {
@@ -154,7 +159,7 @@ textarea {
 }
 
 .publish:disabled {
-  opacity: .75;
+  opacity: 0.75;
   cursor: wait;
 }
 
@@ -167,11 +172,17 @@ textarea {
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
-  animation: spin .7s linear infinite;
+  animation: spin 0.7s linear infinite;
 }
-@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
-.publish.done { background: #1a7459; }
+.publish.done {
+  background: #1a7459;
+}
 
 .status {
   min-height: 20px;
@@ -180,28 +191,73 @@ textarea {
   font-weight: 700;
   color: var(--muted);
 }
-.status.error { color: #B3382C; }
-fieldset { border: 0; min-width: 0; }
+.status.error {
+  color: #b3382c;
+}
+fieldset {
+  border: 0;
+  min-width: 0;
+}
 
-.auth-box, .checking {
+.auth-box,
+.checking {
   padding: 26px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #F7FAFB;
+  background: #f7fafb;
 }
 
-.checking { color: var(--muted); font-size: 15px; }
-.auth-box { display: none; }
-.auth-box h2 { font-size: 20px; margin-bottom: 8px; color: #17252B; }
-.auth-box > p { font-size: 14px; color: var(--muted); margin-bottom: 22px; line-height: 1.5; }
-.signup-only { display: none; }
-.is-signup .signup-only { display: block; }
-.form-error { min-height: 18px; margin: -10px 0 12px; font-size: 13px; font-weight: 700; color: #B3382C; }
-.auth-switch { margin-top: 16px; font-size: 14px; color: var(--muted); text-align: center; }
-.auth-switch button { border: 0; background: none; color: var(--blue-dark); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
-.publish:disabled { cursor: wait; }
+.checking {
+  color: var(--muted);
+  font-size: 15px;
+}
+.auth-box {
+  display: none;
+}
+.auth-box h2 {
+  font-size: 20px;
+  margin-bottom: 8px;
+  color: #17252b;
+}
+.auth-box > p {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 22px;
+  line-height: 1.5;
+}
+.signup-only {
+  display: none;
+}
+.is-signup .signup-only {
+  display: block;
+}
+.form-error {
+  min-height: 18px;
+  margin: -10px 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #b3382c;
+}
+.auth-switch {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+.auth-switch button {
+  border: 0;
+  background: none;
+  color: var(--blue-dark);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.publish:disabled {
+  cursor: wait;
+}
 
-@media(max-width: 600px) {
+@media (max-width: 600px) {
   header {
     padding: 0 20px;
   }

@@ -1,21 +1,31 @@
 /* Shared by every page: Firebase setup, backend helper, login error texts.
    Change the backend address or Firebase settings HERE only. */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updateProfile,
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getDatabase } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBcLX7dcMjK3CWrmWydS0KBMurNArcAK6g",
   authDomain: "ai-atricle-hackathon-project.firebaseapp.com",
-  databaseURL: "https://ai-atricle-hackathon-project-default-rtdb.asia-southeast1.firebasedatabase.app",
+  databaseURL:
+    "https://ai-atricle-hackathon-project-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "ai-atricle-hackathon-project",
   storageBucket: "ai-atricle-hackathon-project.firebasestorage.app",
   messagingSenderId: "428626180691",
   appId: "1:428626180691:web:f5cc880da51882bb4464a6",
-  measurementId: "G-CEM4SLJDZ9"
+  measurementId: "G-CEM4SLJDZ9",
 };
 
-export const API_BASE = "https://gonetwork-backend.vercel.app"; // no "/" at the end
+const DEFAULT_API_BASE = "https://gonetwork-backend.vercel.app"; // no "/" at the end
+/* Dev only: on localhost you may run  localStorage.setItem("gn_api_base","http://localhost:8000")
+   to test against another backend. Never honoured on the live site. */
+const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
+export const API_BASE = (isLocal && localStorage.getItem("gn_api_base")) || DEFAULT_API_BASE;
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getDatabase(app);
@@ -30,7 +40,7 @@ export async function api(path, body) {
     res = await fetch(API_BASE.replace(/\/+$/, "") + "/api" + path, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify(body || {})
+      body: JSON.stringify(body || {}),
     });
   } catch {
     throw new Error("Can't reach the server. Check your internet and try again.");
@@ -50,5 +60,29 @@ export const authMessages = {
   "auth/too-many-requests": "Too many tries. Please wait a bit and try again.",
   "auth/network-request-failed": "Network problem. Check your internet and try again.",
   "auth/operation-not-allowed": "Email sign-in is not turned on in Firebase yet.",
-  "auth/unauthorized-domain": "This website address is not allowed in Firebase yet."
+  "auth/unauthorized-domain": "This website address is not allowed in Firebase yet.",
 };
+
+/* Shared by every login / sign-up form. mode is "signup" or "login". Throws Firebase errors. */
+export async function authenticate(mode, { name, email, password }) {
+  if (mode === "signup") {
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    try {
+      await updateProfile(cred.user, { displayName: name });
+      await api("/home/profile", { name });
+    } catch (e) {
+      report("signup: display name was not saved", e); // the account exists; the name can be added in Profile
+    }
+  } else {
+    await signInWithEmailAndPassword(auth, email, password);
+  }
+}
+
+export const authError = (e) =>
+  authMessages[e && e.code] || "Something went wrong. Please try again.";
+
+/* One place for recoverable errors we do not need to interrupt the user about.
+   Keeps the console useful (context + error) instead of a bare console.error. */
+export function report(where, error) {
+  console.error("[gonetwork] " + where, error);
+}
