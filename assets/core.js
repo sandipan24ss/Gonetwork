@@ -54,15 +54,22 @@ const AUTH_TIMEOUT_MS = 9000;
    cannot evaluate it (blocked CDN, very old browser, a broken cached copy) never reaches this
    line, which is why session.js arms its own watchdog first. */
 let authAnswer = null; // null = still unknown
+/* Every page module that asked for the login state. It is a permanent subscription list: signing in
+   or out on the page itself must reach the page that is already open. Emptying this after the first
+   answer is what made a login only take effect after a reload. */
 const authWaiters = [];
+/* The uid we last told the page about, so "same user again" is a no-op but a real change always is
+   not. Comparing only the state string would swallow a switch from one account to another. */
+let lastUid = null;
 
 function settleAuth(state, current) {
-  if (authAnswer === state) return;
+  const uid = current ? current.uid : null;
+  if (authAnswer === state && uid === lastUid) return;
   authAnswer = state;
+  lastUid = uid;
   if (window.GNSession) window.GNSession.setAuth(state);
-  const list = authWaiters.slice();
-  authWaiters.length = 0;
-  for (const fn of list) {
+  /* notify in place: never truncate the list, or the next change reaches nobody */
+  for (const fn of authWaiters) {
     try {
       fn(current);
     } catch (e) {
@@ -88,11 +95,8 @@ setTimeout(() => {
 
 /* Subscribe to the login state: fn(current) runs immediately if the answer is already known. */
 export function watchAuth(fn) {
-  if (authAnswer !== null) {
-    fn(auth.currentUser);
-    return;
-  }
   authWaiters.push(fn);
+  if (authAnswer !== null) fn(auth.currentUser);
 }
 
 /* "Checking…" must not lie: after the deadline the page can say the check failed. */

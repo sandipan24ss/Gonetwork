@@ -182,8 +182,9 @@
       clearWatchdog();
       markBoot("error", "auth");
     }
-    var list = waiting.slice();
-    waiting.length = 0;
+    /* Notify in place. `waiting` is a permanent subscription list: emptying it meant a page that
+       asked once never heard about a sign-in or sign-out that happened while it was open. */
+    var list = waiting;
     for (var i = 0; i < list.length; i++) {
       try {
         list[i](state);
