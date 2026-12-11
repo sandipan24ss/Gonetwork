@@ -244,3 +244,49 @@ test("no page ships a class that no stylesheet defines", () => {
   }
   assert.deepEqual(problems, [], "these classes have no CSS: " + problems.slice(0, 8).join(", "));
 });
+
+/* ---------- Nobody is logged out except by their own logout ---------- */
+
+test("nothing expires a session: no timers, no forced signOut on load", () => {
+  const files = readdirSync(join(root, "assets")).filter((f) => f.endsWith(".js"));
+  const offenders = [];
+  for (const f of files) {
+    const src = readFileSync(join(root, "assets", f), "utf8");
+    /* a session may only end when the person taps logout (home.js logout()) or the admin disables
+       the account. Anything else that calls signOut is a bug. */
+    for (const m of src.matchAll(/signOut\(/g)) {
+      /* comments mention signOut() on purpose; only real calls count */
+      const before = src.slice(0, m.index);
+      if (/\/\*[^*]*$/.test(before) || /(^|\n)\s*\/\//.test(before.split("\n").pop())) continue;
+      const line = before.split("\n").length;
+      const context = src.slice(Math.max(0, m.index - 260), m.index);
+      if (/async function logout|function logout/.test(context)) continue;
+      offenders.push(`${f}:${line}`);
+    }
+    if (/(setTimeout|setInterval)\([^)]*\bsignOut\b/.test(src))
+      offenders.push(`${f}: timed signOut`);
+  }
+  assert.deepEqual(offenders, [], "signOut outside the logout button: " + offenders.join(", "));
+});
+
+test("the login persistence is explicit, so the session survives on every browser", () => {
+  const core = readFileSync(join(root, "assets", "core.js"), "utf8");
+  assert.match(
+    core,
+    /setPersistence\(auth, browserLocalPersistence\)/,
+    "must pin local persistence",
+  );
+});
+
+test("clearing saved files never wipes the keys Firebase needs", () => {
+  const offline = readFileSync(join(root, "assets", "offline.js"), "utf8");
+  const code = offline.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  assert.doesNotMatch(code, /localStorage\.clear\(\)/, "must not wipe all of localStorage");
+  assert.match(offline, /startsWith\("gn:"\)/, "may only remove this app's own gn: keys");
+});
+
+test("leaving the admin page locks the dashboard, it does not sign the user out", () => {
+  const admin = readFileSync(join(root, "assets", "admin.js"), "utf8");
+  const pagehide = admin.slice(admin.indexOf('addEventListener("pagehide"'));
+  assert.doesNotMatch(pagehide.slice(0, 400), /signOut\(/, "pagehide must not end the session");
+});
