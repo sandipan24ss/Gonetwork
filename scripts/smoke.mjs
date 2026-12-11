@@ -94,7 +94,9 @@ for (const page of pages) {
 }
 
 /* ---------- 3. pages that must never be referenced (they do not exist) ---------- */
-for (const name of ["loginsignup.html", "dealer.html"]) {
+/* dealer.html used to be in this list because it did not exist. It exists now, so the guard
+   keeps only the page that still does not. */
+for (const name of ["loginsignup.html"]) {
   for (const page of pages)
     if (readFileSync(join(root, page), "utf8").includes(name))
       problems.push(`${page} references ${name}, which does not exist`);
@@ -102,12 +104,32 @@ for (const name of ["loginsignup.html", "dealer.html"]) {
     if (source.includes(name)) problems.push(`${file} references ${name}, which does not exist`);
 }
 
-/* ---------- report ---------- */
+/* ---------- 4. the service worker only pre-caches files that exist ---------- */
+const swPath = join(root, "sw.js");
+if (existsSync(swPath)) {
+  const sw = readFileSync(swPath, "utf8");
+  const list = sw.match(/const PRECACHE = \[([\s\S]*?)\];/);
+  if (!list) problems.push("sw.js: no PRECACHE list found");
+  else {
+    for (const m of list[1].matchAll(/"([^"]+)"/g)) {
+      const target = m[1];
+      if (!existsSync(join(root, target))) problems.push(`sw.js pre-caches missing file ${target}`);
+    }
+  }
+  if (/\/api\//.test(sw.split("self.addEventListener(\"fetch\"")[1] || "")) {
+    // the fetch handler must never cache the API: the only /api/ mention allowed is the early return
+    const handler = sw.split('self.addEventListener("fetch"')[1];
+    if (!/startsWith\("\/api\/"\)\) return;/.test(handler))
+      problems.push("sw.js: the fetch handler must return early for /api/ requests");
+  }
+}
+
 if (problems.length) {
   console.error("smoke: FAILED (" + problems.length + " problems)");
   for (const problem of problems) console.error("  - " + problem);
   process.exit(1);
 }
+
 console.log(
   `smoke: ${pages.length} pages, ${modules.length} modules, ${importCount} imports, ${linkCount} local links OK`,
 );
