@@ -6,11 +6,10 @@
    This page can never grant itself admin rights. It only shows what the API agrees to return, and
    every action is a POST that re-checks the claim on the server. Nothing secret is stored here. */
 import {
-  onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { auth, api, authError, report } from "./core.js";
+import { auth, api, authError, report, watchAuth } from "./core.js";
 import {
   esc,
   createToast,
@@ -44,8 +43,16 @@ const el = {
 let unlocking = false;
 
 /* ---------- step 1: who is logged in ---------- */
-onAuthStateChanged(auth, (current) => {
+watchAuth((current) => {
   el.checking.style.display = "none";
+  if (!current && GNSession.status.auth === "failed") {
+    el.authBox.style.display = "none";
+    GNSession.showError(
+      "We couldn't check your login",
+      "The admin page needs a verified login, and the login service did not answer.",
+    );
+    return;
+  }
   el.authBox.style.display = current ? "none" : "block";
   if (!current) {
     el.adminForm.style.display = "none";

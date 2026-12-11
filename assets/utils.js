@@ -29,6 +29,9 @@ export function timeAgo(timestamp, now = Date.now()) {
 /* One click listener for the whole page: <button data-action="join" data-arg="abc">
    calls handlers.join("abc", button, event). Replaces inline onclick="..." attributes. */
 export function bindActions(handlers) {
+  /* tells assets/session.js that this page's module really ran, so a tap on a dead button can be
+     explained instead of silently ignored */
+  if (window.GNSession && window.GNSession.actionsReady) window.GNSession.actionsReady();
   document.addEventListener("click", (event) => {
     const target = /** @type {Element} */ (event.target);
     const el = /** @type {HTMLElement} */ (target.closest("[data-action]"));

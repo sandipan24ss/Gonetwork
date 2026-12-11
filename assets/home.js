@@ -1,5 +1,4 @@
 import {
-  onAuthStateChanged,
   signOut,
   updateProfile,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -12,7 +11,7 @@ import {
   endBefore,
   get,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-import { auth, db, api, authenticate, authError, report } from "./core.js";
+import { auth, db, api, authenticate, authError, report, watchAuth } from "./core.js";
 import {
   isVerifiedDealer,
   esc as escapeHTML,
@@ -37,9 +36,13 @@ import {
 let posts = []; // latest posts from Firebase
 let postsLoaded = false;
 let postsLoading = false; // true while the live listener has not answered yet
+let postsTimedOut = false; // the listener took too long: show an error, not a skeleton
+let postsHung = false; // ...and nothing at all came back (a permissions problem looks like this)
+const FEED_TIMEOUT_MS = 12000;
 /* false = "still checking". We never show "guest" or "not logged in" until Firebase has answered. */
 let pendingAction = null; // what the user clicked before being asked to log in; runs after login
-let authReady = false,
+let authFailed = false, // the login state could not be read (network / blocked SDK)
+  authReady = false,
   profileReady = false,
   chatsReady = false;
 let postsError = "";
@@ -175,9 +178,24 @@ function startNewestListener() {
   posts = cached ? dedupeById(cached) : [];
   postsLoaded = !!cached;
   postsLoading = true;
+  postsTimedOut = false;
+  postsHung = false;
+  let answered = false;
+  /* the database can be silent (blocked, offline, rules denied without an error callback): after
+     FEED_TIMEOUT_MS the page stops pretending it is still loading */
+  const deadline = setTimeout(() => {
+    if (answered) return;
+    postsTimedOut = true;
+    postsHung = true;
+    postsLoading = false;
+    postsLoaded = true;
+    renderFeed();
+  }, FEED_TIMEOUT_MS);
   stopNewest = onValue(
     postsQuery(PAGE_SIZE),
     (snapshot) => {
+      answered = true;
+      clearTimeout(deadline);
       const newest = applyPosts(snapshot);
       reconcileOptimistic(newest);
       /* keep anything we paged in that is older than this window, so a live
@@ -188,12 +206,16 @@ function startNewestListener() {
       cursor = pagingCursor(posts);
       postsLoaded = true;
       postsLoading = false;
+      postsTimedOut = false;
+      postsHung = false;
       postsError = "";
       rememberFeed(posts);
       renderFeed();
       renderProfile();
     },
     (error) => {
+      answered = true;
+      clearTimeout(deadline);
       report("home: could not read posts", error);
       postsLoaded = true;
       postsLoading = false;
@@ -230,7 +252,20 @@ startNewestListener();
 /* ---------- FIREBASE: LOGIN STATE + PROFILE ---------- */
 let stopProfileListener = null;
 let stopChatsListener = null;
-onAuthStateChanged(auth, (current) => {
+/* watchAuth (core.js) is the same listener, with a deadline: if the answer never arrives the page
+   is told, so it can stop showing "Checking your login" forever. */
+watchAuth((current) => {
+  if (!current && GNSession.status.auth === "failed") {
+    /* the login state could not be read: say so instead of pretending this is a guest */
+    authFailed = true;
+    authReady = true;
+    profileReady = true;
+    chatsReady = true;
+    renderProfile();
+    renderFeed();
+    return;
+  }
+  authFailed = false;
   user = current;
   authReady = true;
   profileReady = !current;
@@ -296,7 +331,18 @@ function renderFeed() {
   const query = document.getElementById("searchInput").value.trim().toLowerCase();
 
   if (!postsLoaded) {
-    feed.innerHTML = skeletonFeed("Loading posts…");
+    feed.innerHTML = postsTimedOut
+      ? `<div class="empty-state"><h3>Couldn't load posts</h3>
+         <p>${postsHung ? "The connection to the database did not answer. Check your internet connection and tap reload." : "Check your internet connection and refresh the page."}</p>
+         <button type="button" class="btn btn-main" data-action="reloadPage">Reload</button></div>`
+      : skeletonFeed("Loading posts…");
+    return;
+  }
+  /* A silent database used to mean an empty feed forever. Now it says so, with a way to retry. */
+  if (postsTimedOut && !posts.length) {
+    feed.innerHTML = `<div class="empty-state"><h3>Couldn't load posts</h3>
+      <p>${postsHung ? "The connection to the database did not answer. Check your internet connection and try again." : "Something went wrong while loading posts."}</p>
+      <button type="button" class="btn btn-main" data-action="reloadPage">Reload</button></div>`;
     return;
   }
   if (postsError) {
@@ -734,19 +780,33 @@ function renderProfile() {
   const loggedIn = !!user;
   document.getElementById("profileChecking").style.display = authReady ? "none" : "block";
   document.getElementById("profileGuest").style.display = authReady && !loggedIn ? "block" : "none";
+  /* the guest card would be wrong when the login state itself could not be read */
+  const guestNote = document.getElementById("profileGuestNote");
+  if (guestNote) {
+    if (!guestNote.dataset.defaultText) guestNote.dataset.defaultText = guestNote.textContent;
+    guestNote.textContent = authFailed
+      ? "We couldn't reach the login service, so we can't tell whether you're logged in. Reload, or log in again."
+      : guestNote.dataset.defaultText;
+  }
   document.getElementById("profileUser").style.display = loggedIn ? "block" : "none";
 
   const name = myName();
   const avatar = document.getElementById("headerAvatar");
-  avatar.textContent = !authReady ? "…" : loggedIn ? initials(name) : "?";
-  avatar.setAttribute("aria-label", authReady ? "Your profile" : "Checking your login");
+  avatar.textContent = !authReady ? "…" : authFailed ? "!" : loggedIn ? initials(name) : "?";
+  avatar.setAttribute(
+    "aria-label",
+    !authReady ? "Checking your login" : authFailed ? "Couldn't check your login" : "Your profile",
+  );
   document.getElementById("headerLocation").textContent = !authReady
     ? "Checking…"
-    : loggedIn
-      ? profileReady
-        ? profile.location || "Set location"
-        : "Loading…"
-      : "Guest";
+    : authFailed
+      ? "Offline"
+      : loggedIn
+        ? profileReady
+          ? profile.location || "Set location"
+          : "Loading…"
+        : "Guest";
+  document.getElementById("headerLocation").classList.toggle("is-error", authFailed);
 
   if (!loggedIn) return;
 
@@ -968,6 +1028,7 @@ addEventListener("keydown", (event) => {
 
 bindActions({
   loadMore,
+  reloadPage: () => location.reload(),
   showPage,
   setCategory,
   openAuth,

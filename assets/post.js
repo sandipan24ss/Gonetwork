@@ -1,6 +1,5 @@
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { ref, get } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-import { auth, db, api, authenticate, authError, report } from "./core.js";
+import { db, api, authenticate, authError, report, watchAuth } from "./core.js";
 import { createImagePicker } from "./upload.js";
 
 const form = document.getElementById("postForm");
@@ -21,9 +20,19 @@ const picker = createImagePicker({
 });
 
 /* ---------- who is logged in? ---------- */
-onAuthStateChanged(auth, async (current) => {
+watchAuth(async (current) => {
   user = current;
   checking.style.display = "none";
+  if (!current && GNSession.status.auth === "failed") {
+    /* Nobody can post without a verified login, so the honest state is an error, not a form. */
+    authBox.style.display = "none";
+    form.style.display = "none";
+    GNSession.showError(
+      "We couldn't check your login",
+      "Posting needs your account, and the login service did not answer. Reload to try again.",
+    );
+    return;
+  }
   authBox.style.display = current ? "none" : "block";
   form.style.display = current ? "block" : "none";
   profile = {};

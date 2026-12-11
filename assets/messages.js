@@ -1,4 +1,3 @@
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   ref,
   get,
@@ -7,7 +6,7 @@ import {
   orderByChild,
   limitToLast,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-import { auth, db, api, authenticate, authError, report } from "./core.js";
+import { db, api, authenticate, authError, report, watchAuth } from "./core.js";
 import {
   esc,
   initials,
@@ -511,7 +510,18 @@ async function handleUrl() {
 }
 
 /* ---------- LOGIN STATE ---------- */
-onAuthStateChanged(auth, async (current_) => {
+watchAuth(async (current_) => {
+  if (!current_ && GNSession.status.auth === "failed") {
+    /* the login state could not be read: an error the user can act on, not a hidden app */
+    $("authChecking").style.display = "none";
+    $("guest").style.display = "none";
+    app.style.display = "none";
+    GNSession.showError(
+      "We couldn't check your login",
+      "The connection to the login service did not answer, so your messages can't be shown yet.",
+    );
+    return;
+  }
   user = current_;
   $("authChecking").style.display = "none"; // login state is now known
   if (stopInbox) {

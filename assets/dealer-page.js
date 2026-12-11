@@ -1,7 +1,6 @@
 /* dealer.html: apply to sell, track the application, and manage listings once approved.
    New page, so nothing here can change an existing screen. The rules live on the server;
    this file only reflects them, with clear states instead of silent failures. */
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   ref,
   get,
@@ -10,7 +9,7 @@ import {
   equalTo,
   limitToFirst,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-import { auth, db, api, report } from "./core.js";
+import { db, api, report, watchAuth } from "./core.js";
 import { esc, timeAgo, createToast, confirmDialog, applicationStatusText } from "./utils.js";
 import { createImagePicker, uploadImage } from "./upload.js";
 
@@ -53,9 +52,17 @@ const picker = createImagePicker({
 });
 
 /* ---------- who is here ---------- */
-onAuthStateChanged(auth, async (current) => {
+watchAuth(async (current) => {
   user = current;
   el.checking.style.display = "none";
+  if (!current && GNSession.status.auth === "failed") {
+    el.authBox.style.display = "none";
+    GNSession.showError(
+      "We couldn't check your login",
+      "The dealer application needs your account, and the login service did not answer.",
+    );
+    return;
+  }
   el.authBox.style.display = current ? "none" : "block";
   if (!current) {
     el.statusCard.style.display = "none";

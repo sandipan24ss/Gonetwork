@@ -7,6 +7,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
+  onAuthStateChanged,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   updateProfile,
@@ -41,6 +42,61 @@ const simulate = { failSend: isLocal && params.get("failSend") === "1" };
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getDatabase(app);
+
+/* ---------- one auth listener for the whole page ----------
+   Every page calls this instead of onAuthStateChanged() directly. It behaves the same, but it tells
+   assets/session.js the answer, so a page can show "couldn't check your login" instead of a
+   skeleton that never goes away, and a late subscriber still gets the answer that already arrived.
+   If the first answer does not come within AUTH_TIMEOUT_MS the page is told, once, that it failed;
+   the listener itself is left in place, so a slow network still recovers on its own. */
+const AUTH_TIMEOUT_MS = 9000;
+/* The SDK is an ES module that has to be evaluated before anything here runs. A browser that
+   cannot evaluate it (blocked CDN, very old browser, a broken cached copy) never reaches this
+   line, which is why session.js arms its own watchdog first. */
+let authAnswer = null; // null = still unknown
+const authWaiters = [];
+
+function settleAuth(state, current) {
+  if (authAnswer === state) return;
+  authAnswer = state;
+  if (window.GNSession) window.GNSession.setAuth(state);
+  const list = authWaiters.slice();
+  authWaiters.length = 0;
+  for (const fn of list) {
+    try {
+      fn(current);
+    } catch (e) {
+      report("core: auth listener failed", e);
+    }
+  }
+}
+
+onAuthStateChanged(
+  auth,
+  (current) => settleAuth(current ? "signed-in" : "guest", current),
+  (error) => {
+    report("core: could not check the login state", error);
+    settleAuth("failed", null);
+  },
+);
+
+setTimeout(() => {
+  if (authAnswer !== null) return;
+  report("core: the login state took too long to arrive", new Error("auth timeout"));
+  settleAuth("failed", null);
+}, AUTH_TIMEOUT_MS);
+
+/* Subscribe to the login state: fn(current) runs immediately if the answer is already known. */
+export function watchAuth(fn) {
+  if (authAnswer !== null) {
+    fn(auth.currentUser);
+    return;
+  }
+  authWaiters.push(fn);
+}
+
+/* "Checking…" must not lie: after the deadline the page can say the check failed. */
+export const authTimedOut = () => authAnswer === "failed";
 
 /* Reused promises: getIdToken() and getIdTokenResult() already de-duplicate concurrent calls, so
    a burst of actions from one page costs one token read from storage. This just makes the

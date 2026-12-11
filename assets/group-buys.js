@@ -1,4 +1,3 @@
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   ref,
   onValue,
@@ -9,7 +8,7 @@ import {
   limitToLast,
   endBefore,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-import { auth, db, api, authenticate, authError, report } from "./core.js";
+import { db, api, authenticate, authError, report, watchAuth } from "./core.js";
 import {
   esc,
   initials,
@@ -252,9 +251,20 @@ function setJoined(id, value) {
   membershipReady = true;
 }
 
-onAuthStateChanged(auth, (current) => {
+watchAuth((current) => {
   user = current;
   authReady = true;
+  if (!current && GNSession.status.auth === "failed") {
+    /* "Loading your groups…" would never end: say what actually happened */
+    authReady = true;
+    membershipReady = true;
+    $("avatar").setAttribute("aria-label", "Couldn't check your login");
+    render();
+    GNSession.showError(
+      "We couldn't check your login",
+      "The login service did not answer, so we can't tell which group buys are yours. The list itself still works.",
+    );
+  }
   joined = {};
   membershipReady = !current; // guests have nothing to resolve
   probing.clear();
