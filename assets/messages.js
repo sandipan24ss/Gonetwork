@@ -45,6 +45,9 @@ let loadedMessages = [];
 let messagesReady = false;
 let sending = false;
 let markingRead = false;
+/* the conversation whose unread badge has already been cleared in this visit, so a
+   live snapshot that still carries the old `unread` flag cannot trigger a second call */
+let readClearedFor = null;
 /* Messages written but not yet confirmed by the backend: { id, text, created, postId, state }.
    They live outside loadedMessages so a live snapshot can never drop them. */
 let outbox = [];
@@ -71,29 +74,14 @@ function stampText(ts) {
 }
 
 /* ---------- INBOX ---------- */
-function renderInbox() {
-  const q = $("searchChats").value.trim().toLowerCase();
-  let rows = Object.entries(chats)
+function inboxRows() {
+  return Object.entries(chats)
     .map(([id, c]) => ({ id, ...c }))
     .sort((a, b) => (b.lastTime || 0) - (a.lastTime || 0));
-  if (q)
-    rows = rows.filter((r) =>
-      String(r.withName || "")
-        .toLowerCase()
-        .includes(q),
-    );
+}
 
-  if (!rows.length) {
-    listEl.innerHTML = q
-      ? `<div class="empty"><p>No chats match "${esc(q)}".</p></div>`
-      : `<div class="empty"><div class="ring">✉</div><h3>No messages yet</h3>
-         <p>Tap <b>Message</b> on any post to start a conversation.</p>
-         <a class="link" href="home.html">Browse posts</a></div>`;
-    return;
-  }
-  listEl.innerHTML = rows
-    .map(
-      (r) => `
+function chatRow(r) {
+  return `
     <button class="chat-item ${r.unread ? "unread" : ""} ${current && current.id === r.id ? "active" : ""}" data-id="${esc(r.id)}" ${current && current.id === r.id ? 'aria-current="true"' : ""}>
       <div class="avatar lg">${esc(initials(r.withName))}</div>
       <div class="chat-info">
@@ -104,10 +92,54 @@ function renderInbox() {
         <span class="chat-time">${r.lastTime ? esc(shortTime(r.lastTime)) : ""}</span>
         ${r.unread ? '<span class="dot"><span class="sr-only">Unread</span></span>' : ""}
       </div>
-    </button>`,
-    )
-    .join("");
+    </button>`;
 }
+
+/* Empty states are a different shape entirely, so they keep the simple full render. */
+function renderInboxEmpty(q) {
+  listEl.innerHTML = q
+    ? `<div class="empty"><p>No chats match "${esc(q)}".</p></div>`
+    : `<div class="empty"><div class="ring">✉</div><h3>No messages yet</h3>
+       <p>Tap <b>Message</b> on any post to start a conversation.</p>
+       <a class="link" href="home.html">Browse posts</a></div>`;
+  listEl.dataset.sig = "";
+}
+
+function renderInbox() {
+  const q = $("searchChats").value.trim().toLowerCase();
+  let rows = inboxRows();
+  if (q)
+    rows = rows.filter((r) =>
+      String(r.withName || "")
+        .toLowerCase()
+        .includes(q),
+    );
+
+  if (!rows.length) return renderInboxEmpty(q);
+
+  /* A new "2m" label or a read badge must not rebuild the whole list: that reset the
+     scroll position and re-decoded every avatar. Compare first, repaint only on change. */
+  const sig =
+    (current ? current.id : "-") +
+    "|" +
+    rows
+      .map((r) => [r.id, r.lastTime, r.unread, r.withName, r.lastMessage].join("\u0001"))
+      .join("\u0002");
+  if (sig === listEl.dataset.sig) return;
+  listEl.dataset.sig = sig;
+  listEl.innerHTML = rows.map(chatRow).join("");
+}
+
+/* ---------- keeps "5m" labels fresh without touching the list ---------- */
+setInterval(() => {
+  if (document.hidden || !listEl.dataset.sig) return;
+  const times = new Map(inboxRows().map((r) => [r.id, r.lastTime]));
+  for (const item of listEl.querySelectorAll(".chat-item")) {
+    const ts = times.get(item.dataset.id);
+    const label = item.querySelector(".chat-time");
+    if (ts && label && label.textContent !== shortTime(ts)) label.textContent = shortTime(ts);
+  }
+}, 60000);
 listEl.addEventListener("click", (e) => {
   const item = e.target.closest(".chat-item");
   if (!item) return;
@@ -115,7 +147,13 @@ listEl.addEventListener("click", (e) => {
     c = chats[id];
   if (c) openChat({ id, uid: c.withUid, name: c.withName || "GoNetwork user", product: "" }, true);
 });
-$("searchChats").addEventListener("input", renderInbox);
+/* Typing filters the (already loaded) list; a short debounce keeps a fast typist from running
+   the filter on every keypress, and the signature check above skips identical results. */
+let searchTimer = null;
+$("searchChats").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(renderInbox, 120);
+});
 
 /* ---------- CONVERSATION ---------- */
 function showList() {
@@ -140,10 +178,12 @@ function openChat(chat, pushHistory) {
   $("headAvatar").textContent = initials(chat.name);
   $("headName").textContent = chat.name;
   $("headSub").textContent = chat.product ? "About: " + chat.product : "";
+  renderDealerBadge(chat.verified); // the caller passes the flag it already has, if any
   input.value = "";
   sendBtn.disabled = true;
   delete thread.dataset.ready;
   renderThread.lastId = null;
+  renderThread.sig = null; // force a rebuild for the new conversation
   renderThread();
   renderInbox();
 
@@ -169,6 +209,17 @@ function openChat(chat, pushHistory) {
   );
   if (window.matchMedia("(min-width:800px)").matches) input.focus();
   else $("headName").focus();
+}
+
+/* The badge comes from what the page already knows (the post someone arrived from carries the
+   dealer flag), so opening a chat costs no extra read. */
+function renderDealerBadge(verified) {
+  const slot = document.getElementById("headDealer");
+  if (!slot) return;
+  slot.innerHTML =
+    verified === true
+      ? '<span class="verified-badge"><span aria-hidden="true">✓</span><span class="sr-only">Verified dealer</span></span>'
+      : "";
 }
 
 function resetChatView() {
@@ -200,6 +251,32 @@ function renderThread() {
   if (!current) return;
   /* only the pending messages that belong to the conversation on screen */
   const items = mergeOutbox(loadedMessages, outboxForChat(outbox, current.id));
+
+  /* A snapshot that carries the same messages must not repaint the thread: rebuilding it threw
+     away the scroll position, restarted CSS transitions and re-laid out every bubble. The
+     signature covers everything the markup depends on (ids, text, send state, chat, load state). */
+  const sig =
+    current.id +
+    "|" +
+    Number(messagesReady) +
+    "|" +
+    items.map((m) => m.id + ":" + (m.state || "") + ":" + m.text.length).join(",");
+
+  const announce = () => {
+    const last = items[items.length - 1]; // announce new incoming messages only (not the whole thread)
+    if (last && last.id !== renderThread.lastId && !last.pending) {
+      if (renderThread.lastId && last.from !== user.uid)
+        $("liveMsg").textContent = current.name + ": " + last.text;
+      renderThread.lastId = last.id;
+    }
+  };
+
+  if (sig === renderThread.sig) {
+    announce();
+    return;
+  }
+  renderThread.sig = sig;
+
   let html = `
     <div class="intro">
       <div class="avatar xl">${esc(initials(current.name))}</div>
@@ -265,12 +342,7 @@ function renderThread() {
 
   const stick =
     thread.scrollHeight - thread.scrollTop - thread.clientHeight < 120 || !thread.dataset.ready;
-  const last = items[items.length - 1]; // announce new incoming messages only (not the whole thread)
-  if (last && last.id !== renderThread.lastId && !last.pending) {
-    if (renderThread.lastId && last.from !== user.uid)
-      $("liveMsg").textContent = current.name + ": " + last.text;
-    renderThread.lastId = last.id;
-  }
+  announce();
   thread.innerHTML = html;
   if (stick) thread.scrollTop = thread.scrollHeight;
   thread.dataset.ready = "1";
@@ -279,14 +351,15 @@ function renderThread() {
 function markRead() {
   if (!current || !user) return;
   const entry = chats[current.id];
-  if (entry && entry.unread && !markingRead) {
-    markingRead = true;
-    api("/messages/read", { to: current.uid })
-      .catch(() => {})
-      .finally(() => {
-        markingRead = false;
-      });
-  }
+  if (!entry || !entry.unread) return;
+  if (markingRead || readClearedFor === current.id) return; // one request per conversation
+  readClearedFor = current.id;
+  markingRead = true;
+  api("/messages/read", { to: current.uid })
+    .catch(() => {})
+    .finally(() => {
+      markingRead = false;
+    });
 }
 
 input.addEventListener("input", () => {
@@ -415,7 +488,8 @@ async function handleUrl() {
 
   const id = chatIdFor(user.uid, to);
   let name = chats[id] && chats[id].withName,
-    product = "";
+    product = "",
+    verified = false;
   if (postId) {
     try {
       const snap = await get(ref(db, "posts/" + postId));
@@ -423,13 +497,17 @@ async function handleUrl() {
       if (post && post.uid === to) {
         name = post.author || name;
         product = post.product || "";
+        verified = post.verified === true;
       }
     } catch (e) {
       report("chat: could not read the post being discussed", e);
     }
   }
   history.replaceState(null, "", "messages.html");
-  openChat({ id, uid: to, name: name || "GoNetwork user", product, postId: postId || null }, false);
+  openChat(
+    { id, uid: to, name: name || "GoNetwork user", product, verified, postId: postId || null },
+    false,
+  );
 }
 
 /* ---------- LOGIN STATE ---------- */

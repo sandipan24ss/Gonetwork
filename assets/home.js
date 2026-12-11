@@ -14,6 +14,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import { auth, db, api, authenticate, authError, report } from "./core.js";
 import {
+  isVerifiedDealer,
   esc as escapeHTML,
   initials,
   timeAgo,
@@ -27,11 +28,15 @@ import {
   dedupeById,
   sortNewestFirst,
   pagingCursor,
+  verifiedBadge,
+  roleLabel,
+  applicationStatusText,
 } from "./utils.js";
 
 /* ---------- STATE ---------- */
 let posts = []; // latest posts from Firebase
 let postsLoaded = false;
+let postsLoading = false; // true while the live listener has not answered yet
 /* false = "still checking". We never show "guest" or "not logged in" until Firebase has answered. */
 let pendingAction = null; // what the user clicked before being asked to log in; runs after login
 let authReady = false,
@@ -43,6 +48,36 @@ let profile = {}; // /users/{uid}
 let myChats = {}; // my inbox (userChats/{uid}): Chats count + unread badge
 let showingMyPosts = false;
 let activeCategory = "All";
+/* id -> signature of the card as it was last drawn, so a live update can patch only what changed */
+let rendered = new Map();
+
+/* ---------- instant first paint ----------
+   The last feed that was on screen is remembered per browser (not per user: posts are public
+   anyway). On the next visit the cards appear immediately and the live listener then replaces
+   them; if anything fails or the cache is empty, the skeleton shows exactly as before. */
+const FEED_CACHE = "gn:feed:v1";
+
+function cachedFeed() {
+  try {
+    const raw = localStorage.getItem(FEED_CACHE);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) && parsed.length ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberFeed(list) {
+  try {
+    /* the newest page only: enough for a first paint, small enough to stay cheap */
+    localStorage.setItem(FEED_CACHE, JSON.stringify(list.slice(0, 20)));
+  } catch {
+    /* storage full or blocked: the feed still works, it just will not paint instantly */
+  }
+}
+/* The caller's own dealer row: drives the profile badge, the status tracker and the
+   "Dealer" option when posting. Read once per login; guests never fetch it. */
+let dealerStatus = { status: "none", verified: false, applied: false };
 /* How many records one page asks the database for.
    ?perPage=N overrides it for QA and the e2e tests. */
 const PAGE_SIZE = Math.max(1, Number(new URLSearchParams(location.search).get("perPage")) || 10);
@@ -134,8 +169,12 @@ function reconcileOptimistic(list) {
 function startNewestListener() {
   if (stopNewest) stopNewest();
   cursor = null;
-  posts = [];
-  postsLoaded = false;
+  /* show the remembered feed straight away; `postsLoading` keeps the "still fetching" note
+     truthful until the live data arrives */
+  const cached = cachedFeed();
+  posts = cached ? dedupeById(cached) : [];
+  postsLoaded = !!cached;
+  postsLoading = true;
   stopNewest = onValue(
     postsQuery(PAGE_SIZE),
     (snapshot) => {
@@ -148,14 +187,18 @@ function startNewestListener() {
       posts = sortNewestFirst(dedupeById([...newest, ...older]));
       cursor = pagingCursor(posts);
       postsLoaded = true;
+      postsLoading = false;
       postsError = "";
+      rememberFeed(posts);
       renderFeed();
       renderProfile();
     },
     (error) => {
       report("home: could not read posts", error);
       postsLoaded = true;
-      postsError = String((error && error.code) || "error");
+      postsLoading = false;
+      /* a cached list is still usable, so a failed live read is not an error screen */
+      postsError = posts.length ? "" : String((error && error.code) || "error");
       renderFeed();
     },
   );
@@ -203,6 +246,7 @@ onAuthStateChanged(auth, (current) => {
   }
   myChats = {};
   renderBadge();
+  loadDealerStatus(); // badge + tracker; guests get the empty state without a request
   if (current) {
     stopChatsListener = onValue(
       ref(db, "userChats/" + current.uid),
@@ -294,6 +338,7 @@ function renderFeed() {
   /* every post in `posts` has been fetched; there is nothing to slice here */
   const shown = list.length;
   document.getElementById("feedStatus").textContent =
+    (postsLoading ? "Refreshing… " : "") +
     "Showing " +
     shown +
     (query ? " matching posts" : shown === 1 ? " post" : " posts") +
@@ -311,24 +356,68 @@ function renderFeed() {
     return;
   }
 
-  feed.innerHTML =
-    list
-      .map((post) => {
-        const own = isOwn(post);
-        const id = escapeHTML(post.id);
-        const price = getField(post, ["targetPrice", "price", "startingPrice"], "Not specified");
-        const category = getField(post, ["category"], "General");
-        const details = getField(
-          post,
-          ["details", "description", "shortDescription"],
-          "No additional details provided.",
-        );
-        const offerType = getField(post, ["offerType"], "");
-        const interested = isInterested(post);
-        const count = interestCount(post);
+  const views = list.map((post) => cardView(post, query));
+  /* Fast path: same posts in the same order, and only some of them changed (an interest count, a
+     new top post added). Patch just those cards instead of re-parsing the whole feed. */
+  const sameOrder =
+    feed.dataset.ids === list.map((post) => post.id).join(",") && feed.querySelector(".post-card");
+  if (sameOrder && views.every((view) => rendered.get(view.id) !== undefined)) {
+    let patched = 0;
+    for (const view of views) {
+      if (rendered.get(view.id) === view.key) continue;
+      const card = feed.querySelector(`.post-card[data-post="${CSS.escape(view.id)}"]`);
+      if (!card) continue;
+      card.outerHTML = view.html;
+      patched += 1;
+    }
+    if (patched < list.length) {
+      rendered = new Map(views.map((view) => [view.id, view.key]));
+      document.getElementById("feedStatus").setAttribute("data-patched", String(patched));
+      return; // the "load more" control and the count did not change
+    }
+  }
 
-        return `
-  <article class="post-card">
+  feed.innerHTML =
+    views.map((view) => view.html).join("") +
+    loadMoreControl(list.length) +
+    (query && posts.length >= 100
+      ? '<p class="feed-note">Search covers the latest 100 posts.</p>'
+      : "");
+  feed.dataset.ids = list.map((post) => post.id).join(",");
+  /* Remember what each card looked like, so a later snapshot can patch only what changed. */
+  rendered = new Map(views.map((view) => [view.id, view.key]));
+}
+
+/* The card markup for one post, plus a signature: if the signature is unchanged, the card does
+   not need to be rebuilt. This is what keeps a live update cheap - one new post no longer throws
+   away (and re-parses) the twenty cards around it. */
+function cardView(post, query) {
+  const own = isOwn(post);
+  const interested = isInterested(post);
+  const html = cardHTML(post, query, own, interested);
+  return {
+    id: post.id,
+    html,
+    key: [html.length, post.created, interested ? 1 : 0, busy[post.id] ? 1 : 0, own ? 1 : 0].join(
+      ":",
+    ),
+  };
+}
+
+function cardHTML(post, query, own, interested) {
+  const id = escapeHTML(post.id);
+  const price = getField(post, ["targetPrice", "price", "startingPrice"], "Not specified");
+  const category = getField(post, ["category"], "General");
+  const details = getField(
+    post,
+    ["details", "description", "shortDescription"],
+    "No additional details provided.",
+  );
+  const offerType = getField(post, ["offerType"], "");
+  const count = interestCount(post);
+
+  return `
+  <article class="post-card" data-post="${id}">
    <div class="post-header">
     <div class="author">
      <div class="author-avatar">${escapeHTML(initials(post.author))}</div>
@@ -337,7 +426,7 @@ function renderFeed() {
       <div class="author-time">${escapeHTML(timeAgo(post.created))}</div>
      </div>
     </div>
-    <span class="role-tag">BUYER</span>
+    <span class="role-tag ${isVerifiedDealer(post) ? "dealer" : ""}">${escapeHTML(roleLabel(post))}${verifiedBadge(post)}</span>
    </div>
 
    <div class="post-meta">
@@ -347,6 +436,7 @@ function renderFeed() {
    </div>
 
    <h3 class="product-name">${highlight(post.product || "Product not specified", query)}</h3>
+   ${postImages(post)}
 
    <div class="info-grid">
     <div class="info-box">
@@ -389,12 +479,6 @@ function renderFeed() {
     </div>
    </div>
   </article>`;
-      })
-      .join("") +
-    loadMoreControl(list.length) +
-    (query && posts.length >= 100
-      ? '<p class="feed-note">Search covers the latest 100 posts.</p>'
-      : "");
 }
 
 /* "Load more" shows how many posts are left and is a real button, so it is
@@ -444,7 +528,7 @@ async function toggleInterest(id) {
   const before = id in optimistic ? optimistic[id] : undefined;
   optimistic[id] = !isInterested(post); // show the change instantly
   busy[id] = true;
-  renderFeed();
+  renderFeed(); // patches only this card
   renderProfile();
   try {
     const result = await api("/home/interest", { id });
@@ -512,6 +596,30 @@ function startConversation(postId, button) {
     "messages.html?to=" + encodeURIComponent(post.uid) + "&post=" + encodeURIComponent(post.id);
 }
 
+/* Take back a dealer application that has not been decided yet. */
+async function withdrawDealer(button) {
+  if (!user) {
+    openAuth("Log in to manage your dealer application.", () => withdrawDealer(button));
+    return;
+  }
+  const sure = await confirmDialog({
+    title: "Withdraw your dealer application?",
+    body: "The application will be cancelled and you can apply again later.",
+    confirmLabel: "Withdraw",
+    cancelLabel: "Keep it",
+  });
+  if (!sure) return;
+  if (button) button.disabled = true;
+  try {
+    await api("/dealer/withdraw", {});
+    toast("Application withdrawn.");
+    await loadDealerStatus();
+  } catch (e) {
+    toast(e.message || "Could not withdraw that application.", "error");
+    if (button) button.disabled = false;
+  }
+}
+
 function renderBadge() {
   const unread = Object.values(myChats).filter((c) => c && c.unread).length;
   const badge = document.getElementById("msgBadge");
@@ -523,6 +631,101 @@ function renderBadge() {
 }
 
 /* ---------- PROFILE ---------- */
+/* The dealer status tracker on the profile page: apply, wait, re-apply or manage listings.
+   It reads only the shared dealerStatus state, so it always matches the badge above it. */
+function renderDealerTracker() {
+  const box = document.getElementById("dealerTracker");
+  if (!box) return;
+  const status = dealerStatus.status || "none";
+  const label = applicationStatusText(status);
+  const cta =
+    status === "approved" && dealerStatus.verified
+      ? `<a class="dealer-cta" href="dealer.html">Open your dealer dashboard</a>`
+      : status === "approved"
+        ? `<a class="dealer-cta ghost" href="dealer.html">Dealer account needs attention</a>`
+        : status === "pending"
+          ? `<button type="button" class="dealer-cta ghost" data-action="withdrawDealer">Withdraw application</button>`
+          : `<a class="dealer-cta" href="dealer.html">${status === "rejected" ? "See the reason and re-apply" : "Apply to become a dealer"}</a>`;
+  box.innerHTML = `
+    <div class="tracker-head">
+      <span class="tracker-dot ${escapeHTML(status)}" aria-hidden="true"></span>
+      <strong>Dealer status:</strong> <span>${escapeHTML(label)}</span>
+    </div>
+    ${status === "pending" ? '<p class="tracker-note">We usually review applications within two working days.</p>' : ""}
+    ${cta}`;
+}
+
+/* One read per login. A failure is not fatal: the profile simply stays a buyer profile. */
+async function loadDealerStatus() {
+  if (!user) {
+    dealerStatus = { status: "none", verified: false, applied: false };
+    return;
+  }
+  try {
+    const data = await api("/dealer/me", {});
+    dealerStatus = {
+      status: data.status || "none",
+      verified: data.verified === true,
+      applied: data.applied === true,
+      note: data.note || "",
+    };
+  } catch (e) {
+    report("home: could not read the dealer status", e);
+    dealerStatus = { status: "none", verified: false, applied: false };
+  }
+  renderProfile();
+}
+
+/* ImgBB serves the original file by default. The cards only ever show a ~200px tile, so ask
+   for the thumbnail variant instead: "i.ibb.co/<id>/<name>.jpg" -> ".../thumbs/<name>.jpg" is
+   the same picture an order of magnitude smaller. Anything that does not match the pattern
+   (older hosts, other URLs) is passed through untouched, and the link still opens the original. */
+function thumbURL(url) {
+  const match = /^https?:\/\/i\.ibb\.co\/([A-Za-z0-9]+)\/(.+)$/.exec(url);
+  if (!match) return url;
+  return `https://i.ibb.co/${match[1]}/thumbs/${match[2]}`;
+}
+
+/* One delegated pair of listeners for every product picture on the page: no inline handlers
+   (the CSP forbids them) and no per-card wiring. A tile that fails shows a neutral placeholder
+   instead of a broken-image icon; a tile that loads fades in, so the grey placeholder never
+   flashes into a half-painted picture. */
+addEventListener(
+  "error",
+  (event) => {
+    const img = event.target;
+    if (img instanceof HTMLImageElement) img.closest(".post-image")?.classList.add("broken");
+  },
+  true, // image errors do not bubble
+);
+addEventListener(
+  "load",
+  (event) => {
+    const img = event.target;
+    if (img instanceof HTMLImageElement) img.closest(".post-image")?.classList.add("loaded");
+  },
+  true,
+);
+
+/* Product pictures: one row of thumbnails, keyboard reachable, no layout shift.
+   Links open in a new tab; the alt text says what the picture is, not "image". */
+function postImages(post) {
+  const images = Array.isArray(post.images) ? post.images.slice(0, 6) : [];
+  if (!images.length) return "";
+  return `<div class="post-images" role="list">
+    ${images
+      .map(
+        (url, index) =>
+          `<a class="post-image" role="listitem" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer"
+             aria-label="Open product picture ${index + 1} of ${images.length} for ${escapeHTML(post.product || "this post")}">
+             <img src="${escapeHTML(thumbURL(url))}" alt="Product picture ${index + 1}" loading="lazy" decoding="async"
+                  width="320" height="240">
+           </a>`,
+      )
+      .join("")}
+  </div>`;
+}
+
 function detailRow(label, value) {
   return `<div class="pd-row"><span>${label}</span><span class="${value ? "" : "empty"}">${value ? escapeHTML(value) : "Not added"}</span></div>`;
 }
@@ -549,9 +752,20 @@ function renderProfile() {
 
   document.getElementById("profileName").textContent = name;
   document.getElementById("profileAvatar").textContent = initials(name);
-  document.getElementById("profileMeta").textContent = profileReady
-    ? profile.business || "Individual buyer"
-    : "Loading…";
+  document.getElementById("profileMeta").textContent = !profileReady
+    ? "Loading…"
+    : dealerStatus.verified
+      ? profile.business || "Verified dealer"
+      : profile.business || "Individual buyer";
+  /* the profile badge only appears when the backend has approved this dealer */
+  const badgeSlot = document.getElementById("profileBadge");
+  if (badgeSlot) {
+    badgeSlot.innerHTML = dealerStatus.verified
+      ? `<span class="verified-badge"><span aria-hidden="true">✓</span></span> Verified dealer`
+      : "";
+    badgeSlot.hidden = !dealerStatus.verified;
+  }
+  renderDealerTracker();
   document.getElementById("profileDetails").innerHTML = !profileReady
     ? '<span class="skel skel-line"></span><span class="skel skel-line"></span><span class="skel skel-line"></span>'
     : detailRow("Business name", profile.business) +
@@ -719,6 +933,17 @@ function showPage(page, fromHistory) {
   if (page === "home") {
     showingMyPosts = false;
     resetPaging();
+    /* Coming back from the profile is not a data change: the cards on screen are already
+       correct, so keep them (and their scroll/picture state) and only re-filter if needed. */
+    if (
+      !showingMyPosts &&
+      activeCategory === "All" &&
+      !document.getElementById("searchInput").value.trim()
+    ) {
+      const cards = document.querySelectorAll("#feed .post-card").length;
+      if (cards && cards === posts.length)
+        return void window.scrollTo({ top: 0, behavior: "smooth" });
+    }
     renderFeed();
   }
   if (page === "profile") renderProfile();
@@ -753,6 +978,7 @@ bindActions({
   startConversation,
   toggleInterest,
   deletePost,
+  withdrawDealer,
 });
 let searchTimer;
 document.getElementById("searchInput").addEventListener("input", () => {
@@ -762,9 +988,16 @@ document.getElementById("searchInput").addEventListener("input", () => {
     renderFeed();
   }, 150);
 });
+/* Keeps "5 min ago" fresh. Only the time labels are rewritten, so this no longer re-renders the
+   feed (and re-fetches every picture) once a minute. */
 setInterval(() => {
-  if (!document.hidden && postsLoaded) renderFeed();
-}, 60000); // keeps "5 min ago" fresh
+  if (document.hidden || !postsLoaded) return;
+  for (const card of document.querySelectorAll(".post-card[data-post]")) {
+    const post = posts.find((item) => item.id === card.dataset.post);
+    const label = card.querySelector(".author-time");
+    if (post && label) label.textContent = timeAgo(post.created);
+  }
+}, 60000);
 
 addEventListener("pageshow", (event) => {
   if (event.persisted) renderFeed();

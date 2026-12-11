@@ -36,18 +36,25 @@ export const auth = getAuth(app);
 export const db = getDatabase(app);
 
 /* Pages only READ from Firebase. Every change goes through the backend (/api/...). */
-export async function api(path, body) {
+export async function api(path, body, options = {}) {
   if (simulate.failSend && path === "/messages/send")
     throw new Error("Message not sent (simulated failure). Tap retry.");
   const current = auth.currentUser;
   if (!current) throw new Error("Please log in first.");
   const token = await current.getIdToken();
+  /* Pictures are uploaded as raw bytes to the same API (option rawBody), so the browser never
+     talks to the image host and no extra origin is needed in the Content-Security-Policy. */
+  const raw = options.rawBody;
+  const url = API_BASE.replace(/\/+$/, "") + "/api" + path;
   let res;
   try {
-    res = await fetch(API_BASE.replace(/\/+$/, "") + "/api" + path, {
+    res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify(body || {}),
+      headers: {
+        "Content-Type": raw ? raw.type || "application/octet-stream" : "application/json",
+        Authorization: "Bearer " + token,
+      },
+      body: raw ? raw : JSON.stringify(body || {}),
     });
   } catch {
     throw new Error("Can't reach the server. Check your internet and try again.");

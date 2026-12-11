@@ -13,3 +13,16 @@
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", update);
   else update();
 })();
+
+/* ---------- service worker ----------
+   Registered here because this file is on every page. It only ever caches the shell (HTML, CSS,
+   JS, fonts, the Firebase SDK, and post pictures) - never /api/ or the database - so nothing
+   here can make data look stale. Offline, the last good shell is shown instead of a browser
+   error page. */
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {
+      /* not fatal: the app works exactly as before without it */
+    });
+  });
+}

@@ -335,3 +335,98 @@ export function pagingCursor(list) {
   }, null);
   return oldest ? { created: oldest.created, id: oldest.id } : null;
 }
+
+/* ---------- dealer badge + image helpers (added with the dealer system) ---------- */
+
+/* A post or profile is "verified" only when the backend says so. Anything else is a buyer. */
+export function isVerifiedDealer(record) {
+  return !!record && record.verified === true;
+}
+
+/* One label for the badge, used on cards and profiles so the words never drift apart. */
+export function roleLabel(record) {
+  if (isVerifiedDealer(record)) return "VERIFIED DEALER";
+  return String((record && record.type) || "Buyer").toUpperCase();
+}
+
+/* The badge markup: text plus a tick that screen readers get as words, not as an emoji. */
+export function verifiedBadge(record) {
+  if (!isVerifiedDealer(record)) return "";
+  return '<span class="verified-badge"><span aria-hidden="true">✓</span><span class="sr-only">Verified dealer</span></span>';
+}
+
+/* Keep only real https image links, at most `max`, without repeats.
+   The backend checks ownership again; this is only here to fail fast in the UI. */
+export function cleanImageLinks(list, max = 6) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const item of list) {
+    const url = typeof item === "string" ? item.trim() : "";
+    if (!/^https:\/\/[^\s]+$/i.test(url)) continue;
+    if (url.length > 300) continue;
+    if (!out.includes(url)) out.push(url);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/* 5 MB: the same limit the backend enforces, in one place so the UI and the tests agree. */
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/* Is this file worth offering to the uploader? Type and size are checked before any network use. */
+export function imageFileProblem(
+  file,
+  maxBytes = MAX_IMAGE_BYTES,
+  accept = "image/jpeg,image/png,image/webp,image/gif",
+) {
+  if (!file) return "Choose a picture first.";
+  const types = accept.split(",").map((t) => t.trim());
+  if (!types.includes(file.type)) return "Use a JPG, PNG, WebP or GIF picture.";
+  if (file.size > maxBytes) return "That picture is too large. The limit is 5 MB.";
+  if (file.size === 0) return "That file is empty.";
+  return null;
+}
+
+/* "3 pictures" / "1 picture" - used in the uploader and by screen readers. */
+export function imageCountLabel(count) {
+  const n = Math.max(0, Number(count) || 0);
+  return n === 1 ? "1 picture" : n + " pictures";
+}
+
+/* ---------- admin dashboard ---------- */
+
+/* The statuses the dashboard can show, in the order the tabs appear. */
+export const APPLICATION_STATUSES = ["pending", "approved", "rejected", "withdrawn"];
+
+/* A dashboard tile's caption: the numbers, already formatted, with no plural bugs. */
+export function statLabel(value, singular, plural) {
+  const n = Math.max(0, Number(value) || 0);
+  return n + " " + (n === 1 ? singular : plural);
+}
+
+/* What an admin may do with an application, given its current state. */
+export function applicationActions(state) {
+  if (!state || !state.uid) return [];
+  if (state.status === "pending") return ["approve", "reject"];
+  if (state.status === "approved") return ["reject"];
+  if (state.status === "rejected") return ["approve"];
+  return [];
+}
+
+/* Short, human text for every application state. */
+export function applicationStatusText(status) {
+  return (
+    {
+      pending: "Waiting for review",
+      approved: "Approved",
+      rejected: "Not approved",
+      withdrawn: "Withdrawn",
+      none: "Not applied",
+    }[status] || "Unknown"
+  );
+}
+
+/* Progress of a dealer application as a percentage, for the status tracker. */
+export function applicationProgress(status) {
+  return { none: 0, withdrawn: 0, pending: 50, rejected: 100, approved: 100 }[status] ?? 0;
+}

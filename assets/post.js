@@ -1,6 +1,7 @@
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { ref, get } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import { auth, db, api, authenticate, authError, report } from "./core.js";
+import { createImagePicker } from "./upload.js";
 
 const form = document.getElementById("postForm");
 const publishBtn = document.getElementById("publishBtn");
@@ -11,6 +12,13 @@ const authBox = document.getElementById("authBox");
 const checking = document.getElementById("checking");
 let user = null;
 let profile = {};
+let dealerStatus = { status: "none", verified: false };
+const picker = createImagePicker({
+  inputId: "postImages",
+  listId: "postThumbs",
+  statusId: "postImagesStatus",
+  max: 6,
+});
 
 /* ---------- who is logged in? ---------- */
 onAuthStateChanged(auth, async (current) => {
@@ -25,11 +33,30 @@ onAuthStateChanged(auth, async (current) => {
       profile = snap.val() || {};
       const loc = document.getElementById("location");
       if (!loc.value && profile.location) loc.value = profile.location; // save typing
+      const dealer = await api("/dealer/me", {}).catch(() => null);
+      if (dealer) dealerStatus = dealer;
+      showDealerOptions();
     } catch (e) {
       report("post: could not prefill the location from the profile", e);
     }
   }
 });
+
+/* Pictures are offered to everyone. The "sell as a dealer" switch only appears for an
+   approved dealer; the server refuses a dealer listing from anyone else. */
+function showDealerOptions() {
+  document.getElementById("imagesField").style.display = "block";
+  if (dealerStatus.verified) {
+    document.getElementById("listingField").style.display = "block";
+    document.getElementById("dealerLine").style.display = "none";
+  } else if (dealerStatus.status === "pending") {
+    document.getElementById("dealerLine").innerHTML =
+      "<span>Dealer application under review. You can sell as soon as it is approved.</span>";
+  } else if (dealerStatus.status === "approved") {
+    document.getElementById("dealerLine").innerHTML =
+      "<span>Your dealer account is approved but not verified yet. Please contact support.</span>";
+  }
+}
 
 /* ---------- publish ---------- */
 form.addEventListener("submit", async function (event) {
@@ -48,6 +75,10 @@ form.addEventListener("submit", async function (event) {
     setStatus("Please fill in all required fields.", true);
     return;
   }
+  if (picker.isBusy()) {
+    setStatus("Pictures are still uploading. One moment…", true);
+    return;
+  }
 
   publishing = true;
   fields.disabled = true; // lock the form (your text stays in the boxes)
@@ -59,7 +90,16 @@ form.addEventListener("submit", async function (event) {
   );
 
   try {
-    await api("/post/create", { category, product, location, price: priceNumber, details });
+    const selling = document.getElementById("listingType").value === "dealer";
+    await api("/post/create", {
+      category,
+      product,
+      location,
+      price: priceNumber,
+      details,
+      type: selling ? "Dealer" : "Buyer",
+      images: picker.urls(),
+    });
     clearTimeout(slowTimer);
     publishBtn.classList.add("done");
     publishBtn.textContent = "✓ Published";
@@ -69,7 +109,7 @@ form.addEventListener("submit", async function (event) {
     }, 700);
   } catch (error) {
     clearTimeout(slowTimer);
-    console.error(error);
+    report("post: publish failed", error);
     setStatus(error.message || "Could not publish your post. Please try again.", true);
     resetForm();
   }
@@ -83,6 +123,7 @@ function setStatus(text, isError) {
 function resetForm() {
   publishing = false;
   fields.disabled = false;
+  picker.clear(); // a failed post keeps its text, but a half-uploaded picture cannot linger
   publishBtn.classList.remove("done");
   publishBtn.textContent = "Publish Post";
 }
