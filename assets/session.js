@@ -235,23 +235,8 @@
     /* a page without the global still works: the watchdog below already ran */
   }
 
-  /* Any module replacing goProfile reports its own failure; if none of them ever reports ready,
-     the watchdog above speaks for the page. */
-  window.addEventListener(
-    "error",
-    function (event) {
-      var target = event.target;
-      if (target && target.tagName === "SCRIPT" && target.src) {
-        showError(
-          "GoNetwork couldn't load",
-          "A necessary part of the page did not download. Please reload - and if it happens again, try a different network.",
-        );
-        markBoot("error", "script " + target.src);
-        clearWatchdog();
-      }
-    },
-    true,
-  );
+  /* A script that fails to download is reported in the console and handled by the page itself
+     (each page shows its own inline "couldn't load" state). No full-page card is raised for it. */
 
   window.addEventListener("unhandledrejection", function (event) {
     var reason = event && event.reason;

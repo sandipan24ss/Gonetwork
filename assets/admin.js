@@ -45,18 +45,13 @@ let unlocking = false;
 /* ---------- step 1: who is logged in ---------- */
 watchAuth((current) => {
   el.checking.style.display = "none";
-  if (!current && GNSession.status.auth === "failed") {
-    el.authBox.style.display = "none";
-    GNSession.showError(
-      "We couldn't check your login",
-      "The admin page needs a verified login, and the login service did not answer.",
-    );
-    return;
-  }
+  /* No login, or the login check failed: show the sign-in form. An error card here would leave the
+     admin with nothing to tap, and the server is the only thing that can grant admin rights. */
   el.authBox.style.display = current ? "none" : "block";
   if (!current) {
     el.adminForm.style.display = "none";
     el.dashboard.style.display = "none";
+    if (GNSession.status.auth === "failed") GNSession.markBoot("ready", "admin-auth-unknown");
     return;
   }
   el.whoAmI.textContent = "Signed in as " + (current.email || "an account");

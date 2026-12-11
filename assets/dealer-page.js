@@ -55,19 +55,16 @@ const picker = createImagePicker({
 watchAuth(async (current) => {
   user = current;
   el.checking.style.display = "none";
-  if (!current && GNSession.status.auth === "failed") {
-    el.authBox.style.display = "none";
-    GNSession.showError(
-      "We couldn't check your login",
-      "The dealer application needs your account, and the login service did not answer.",
-    );
-    return;
-  }
+  /* No login, or the login check failed: show the sign-in form and let the person apply. The page
+     must never sit on "Checking…" or hide the form behind an error card - the form is the point. */
   el.authBox.style.display = current ? "none" : "block";
   if (!current) {
     el.statusCard.style.display = "none";
     el.applyForm.style.display = "none";
     el.listingCard.style.display = "none";
+    if (GNSession.status.auth === "failed") {
+      GNSession.markBoot("ready", "dealer-auth-unknown");
+    }
     return;
   }
   el.statusCard.style.display = "grid";

@@ -36,6 +36,7 @@ import {
 let posts = []; // latest posts from Firebase
 let postsLoaded = false;
 let postsLoading = false; // true while the live listener has not answered yet
+let postsFromCache = false; // true only when the slow-network fallback is on screen
 let postsTimedOut = false; // the listener took too long: show an error, not a skeleton
 let postsHung = false; // ...and nothing at all came back (a permissions problem looks like this)
 const FEED_TIMEOUT_MS = 12000;
@@ -54,13 +55,17 @@ let activeCategory = "All";
 /* id -> signature of the card as it was last drawn, so a live update can patch only what changed */
 let rendered = new Map();
 
-/* ---------- instant first paint ----------
-   The last feed that was on screen is remembered per browser (not per user: posts are public
-   anyway). On the next visit the cards appear immediately and the live listener then replaces
-   them; if anything fails or the cache is empty, the skeleton shows exactly as before. */
+/* ---------- remembered feed: a fallback, never the first paint ----------
+   The feed is live data. On load we ask the database and draw whatever it returns. The remembered
+   copy (per browser, and only while someone is logged in) is used ONLY after FEED_SLOW_MS has
+   passed with nothing back from the database - a slow or dropping connection - so a fast visitor
+   never sees yesterday's posts, and a guest never uses it at all. */
 const FEED_CACHE = "gn:feed:v1";
+const FEED_SLOW_MS = 5000; // "very low internet": five seconds of silence before falling back
 
 function cachedFeed() {
+  /* the fallback belongs to a logged-in user only */
+  if (!auth.currentUser) return null;
   try {
     const raw = localStorage.getItem(FEED_CACHE);
     const parsed = raw ? JSON.parse(raw) : null;
@@ -71,11 +76,13 @@ function cachedFeed() {
 }
 
 function rememberFeed(list) {
+  /* guests read live data only; nothing of theirs is written */
+  if (!auth.currentUser) return;
   try {
-    /* the newest page only: enough for a first paint, small enough to stay cheap */
+    /* the newest page only: enough for a fallback, small enough to stay cheap */
     localStorage.setItem(FEED_CACHE, JSON.stringify(list.slice(0, 20)));
   } catch {
-    /* storage full or blocked: the feed still works, it just will not paint instantly */
+    /* storage full or blocked: the feed still works, it just will not fall back */
   }
 }
 /* The caller's own dealer row: drives the profile badge, the status tracker and the
@@ -172,12 +179,11 @@ function reconcileOptimistic(list) {
 function startNewestListener() {
   if (stopNewest) stopNewest();
   cursor = null;
-  /* show the remembered feed straight away; `postsLoading` keeps the "still fetching" note
-     truthful until the live data arrives */
-  const cached = cachedFeed();
-  posts = cached ? dedupeById(cached) : [];
-  postsLoaded = !!cached;
+  /* always start from the network: the skeleton shows while the live data is on its way */
+  posts = [];
+  postsLoaded = false;
   postsLoading = true;
+  postsFromCache = false;
   postsTimedOut = false;
   postsHung = false;
   let answered = false;
@@ -191,11 +197,23 @@ function startNewestListener() {
     postsLoaded = true;
     renderFeed();
   }, FEED_TIMEOUT_MS);
+  /* the slow-network fallback: only after FEED_SLOW_MS of silence, and only for a logged-in user */
+  const slowTimer = setTimeout(() => {
+    if (answered || posts.length) return;
+    const cached = cachedFeed();
+    if (!cached) return;
+    posts = dedupeById(cached);
+    postsFromCache = true;
+    postsLoaded = true;
+    postsLoading = true; // still waiting for the real data; the notice says so
+    renderFeed();
+  }, FEED_SLOW_MS);
   stopNewest = onValue(
     postsQuery(PAGE_SIZE),
     (snapshot) => {
       answered = true;
       clearTimeout(deadline);
+      clearTimeout(slowTimer);
       const newest = applyPosts(snapshot);
       reconcileOptimistic(newest);
       /* keep anything we paged in that is older than this window, so a live
@@ -216,6 +234,7 @@ function startNewestListener() {
     (error) => {
       answered = true;
       clearTimeout(deadline);
+      clearTimeout(slowTimer);
       report("home: could not read posts", error);
       postsLoaded = true;
       postsLoading = false;
@@ -355,6 +374,11 @@ function renderFeed() {
     return;
   }
 
+  /* Shown only when the 5-second slow-connection fallback is what is on screen. */
+  const cachedNote = postsFromCache
+    ? `<p class="feed-note" role="status">Showing saved posts while the connection catches up…</p>`
+    : "";
+
   let list = [...posts].sort((a, b) => (b.created || 0) - (a.created || 0));
 
   if (showingMyPosts) {
@@ -424,6 +448,7 @@ function renderFeed() {
   }
 
   feed.innerHTML =
+    cachedNote +
     views.map((view) => view.html).join("") +
     loadMoreControl(list.length) +
     (query && posts.length >= 100
