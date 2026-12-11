@@ -41,13 +41,25 @@ test("static files are trusted for a while instead of revalidated on every page 
   );
 });
 
-test("HTML stays network-first so a deploy shows up on the next load", () => {
+test("a page that has never been seen comes from the network, never from a guess", () => {
   const sw = swSource();
   const pageBlock = sw.slice(sw.indexOf("if (isPage(url))"));
+  const miss = pageBlock.slice(pageBlock.indexOf("if (!cached)"));
   assert.ok(
-    pageBlock.indexOf("await fetch(request)") < pageBlock.indexOf("cache.match(request"),
-    "the network must be tried before the cached page",
+    miss.indexOf("await fetch(request)") < miss.indexOf("cache.put"),
+    "a cache miss must go to the network before anything is stored",
   );
+});
+
+test("a page that is already cached is served without waiting for the network, and refreshed behind it", () => {
+  const sw = swSource();
+  const pageBlock = sw.slice(sw.indexOf("if (isPage(url))"));
+  assert.match(
+    pageBlock,
+    /event\.waitUntil\(\s*fetch\(request\)/,
+    "the refresh runs in the background",
+  );
+  assert.match(pageBlock, /return cached;/, "the cached page is what the user gets");
 });
 
 test("assets get a long-lived cache header and the worker is never cached", () => {
@@ -60,6 +72,65 @@ test("assets get a long-lived cache header and the worker is never cached", () =
   assert.match(headersFor("/assets/(.*)")["Cache-Control"], /max-age=86400/);
   assert.match(headersFor("/sw.js")["Cache-Control"], /no-cache/);
   assert.match(headersFor("/(.*)")["Cache-Control"], /must-revalidate/);
+});
+
+/* ---------- a page must never hang on "Checking…" ---------- */
+
+const sessionSource = () => readFileSync(join(root, "assets/session.js"), "utf8");
+
+test("a watchdog is armed on every page before any module runs", () => {
+  const session = sessionSource();
+  assert.match(session, /WATCHDOG_MS/, "there must be a deadline");
+  assert.match(session, /setTimeout/, "the deadline must actually be scheduled");
+  for (const page of [
+    "home.html",
+    "messages.html",
+    "post.html",
+    "group-buys.html",
+    "dealer.html",
+    "admin.html",
+  ]) {
+    const html = readFileSync(join(root, page), "utf8");
+    assert.match(
+      html,
+      /<script src="assets\/session\.js" defer><\/script>/,
+      `${page} must load session.js`,
+    );
+  }
+});
+
+test("the login state has its own deadline and a visible failure state", () => {
+  const core = readFileSync(join(root, "assets", "core.js"), "utf8");
+  assert.match(core, /AUTH_TIMEOUT_MS/);
+  assert.match(core, /settleAuth\("failed"/, "a timeout must be reported, not swallowed");
+  assert.match(core, /export function watchAuth/, "pages subscribe through one entry point");
+});
+
+test("no page still calls the raw auth listener without a deadline", () => {
+  for (const file of [
+    "home.js",
+    "messages.js",
+    "post.js",
+    "group-buys.js",
+    "dealer-page.js",
+    "admin.js",
+  ]) {
+    const source = readFileSync(join(root, "assets", file), "utf8");
+    assert.doesNotMatch(
+      source.replace(/\/\*[\s\S]*?\*\//g, ""),
+      /onAuthStateChanged\(auth/,
+      `${file} must use watchAuth from core.js`,
+    );
+  }
+});
+
+test("the service worker is revalidated and can be cleared when it serves a broken build", () => {
+  const offline = readFileSync(join(root, "assets", "offline.js"), "utf8");
+  assert.match(offline, /updateViaCache: "none"/, "the worker script itself must not be cached");
+  assert.match(offline, /reg\.update\(\)/, "an open tab must look for a new deploy");
+  assert.match(offline, /gn:hard-reload/, "there must be a way to drop a poisoned cache");
+  const sw = swSource();
+  assert.match(sw, /refreshShell/, "a changed page must refresh the cached shell");
 });
 
 test("CSP allows the Firebase CDN, the database and the backend", () => {
