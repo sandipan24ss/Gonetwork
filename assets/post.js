@@ -21,7 +21,6 @@ const picker = createImagePicker({
 
 /* ---------- who is logged in? ---------- */
 watchAuth(async (current) => {
-  const sameAccount = !!user && !!current && user.uid === current.uid;
   user = current;
   checking.style.display = "none";
   if (!current && GNSession.status.auth === "failed") {
@@ -36,9 +35,6 @@ watchAuth(async (current) => {
   }
   authBox.style.display = current ? "none" : "block";
   form.style.display = current ? "block" : "none";
-  /* Keep what the user typed: this callback also fires whenever the profile is re-saved, and it
-     used to reset the form and re-fetch everything for the same person. */
-  if (sameAccount && current) return;
   profile = {};
   if (current) {
     try {

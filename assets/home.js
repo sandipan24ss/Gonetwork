@@ -37,8 +37,6 @@ let posts = []; // latest posts from Firebase
 let postsLoaded = false;
 let postsLoading = false; // true while the live listener has not answered yet
 let postsTimedOut = false; // the listener took too long: show an error, not a skeleton
-let postsFromCache = false; // the list on screen is the remembered copy, waiting for the live one
-const SLOW_NETWORK_MS = 2500; // only a genuinely slow network falls back to the remembered copy
 let postsHung = false; // ...and nothing at all came back (a permissions problem looks like this)
 const FEED_TIMEOUT_MS = 12000;
 /* false = "still checking". We never show "guest" or "not logged in" until Firebase has answered. */
@@ -176,32 +174,19 @@ function startNewestListener() {
   cursor = null;
   /* show the remembered feed straight away; `postsLoading` keeps the "still fetching" note
      truthful until the live data arrives */
-  /* A fresh page starts empty: the live data is given the first chance to arrive. The remembered
-     copy is a fallback for a slow or missing network, NOT something we paint over a working one. */
-  posts = [];
-  postsLoaded = false;
+  const cached = cachedFeed();
+  posts = cached ? dedupeById(cached) : [];
+  postsLoaded = !!cached;
   postsLoading = true;
   postsTimedOut = false;
   postsHung = false;
   let answered = false;
-
-  /* Slow network (2.5 s): show the last feed we saw, flagged as such, so the user is not staring at
-     a skeleton while the database crawls. It is replaced the moment the real answer lands. */
-  const slowTimer = setTimeout(() => {
-    if (answered) return;
-    const cached = cachedFeed();
-    if (!cached) return;
-    posts = dedupeById(cached);
-    postsLoaded = true;
-    postsFromCache = true;
-    renderFeed();
-  }, SLOW_NETWORK_MS);
-
-  /* Nothing at all (12 s): stop pretending it is still loading. */
+  /* the database can be silent (blocked, offline, rules denied without an error callback): after
+     FEED_TIMEOUT_MS the page stops pretending it is still loading */
   const deadline = setTimeout(() => {
     if (answered) return;
     postsTimedOut = true;
-    postsHung = !posts.length;
+    postsHung = true;
     postsLoading = false;
     postsLoaded = true;
     renderFeed();
@@ -211,7 +196,6 @@ function startNewestListener() {
     (snapshot) => {
       answered = true;
       clearTimeout(deadline);
-      clearTimeout(slowTimer);
       const newest = applyPosts(snapshot);
       reconcileOptimistic(newest);
       /* keep anything we paged in that is older than this window, so a live
@@ -224,7 +208,6 @@ function startNewestListener() {
       postsLoading = false;
       postsTimedOut = false;
       postsHung = false;
-      postsFromCache = false;
       postsError = "";
       rememberFeed(posts);
       renderFeed();
@@ -233,7 +216,6 @@ function startNewestListener() {
     (error) => {
       answered = true;
       clearTimeout(deadline);
-      clearTimeout(slowTimer);
       report("home: could not read posts", error);
       postsLoaded = true;
       postsLoading = false;
@@ -402,7 +384,6 @@ function renderFeed() {
   /* every post in `posts` has been fetched; there is nothing to slice here */
   const shown = list.length;
   document.getElementById("feedStatus").textContent =
-    (postsFromCache ? "Showing saved posts while the connection catches up… " : "") +
     (postsLoading ? "Refreshing… " : "") +
     "Showing " +
     shown +

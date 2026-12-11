@@ -262,27 +262,3 @@
     }
   });
 })();
-
-/* ---------- last line of defence for a page module that never ran ----------
-   dealer.html and admin.html are plain forms. If their module fails to even load (a stale cached
-   copy, a blocked gstatic.com, an older cached JS), nothing used to hide the "Checking…" spinner -
-   the page looked like dead HTML with no explanation. After the same deadline, the module-less page
-   is shown with its sign-in box, which is exactly what `secureLogin` needs; real work still waits
-   for a real login. */
-(function () {
-  function fallback() {
-    var page = (location.pathname.split("/").pop() || "").replace(/\.html$/, "");
-    if (page !== "dealer" && page !== "admin") return;
-    if (document.documentElement.getAttribute("data-boot") !== "error") return;
-    var checking = document.getElementById("checking");
-    if (checking) checking.style.display = "none";
-    var auth = document.getElementById("authBox");
-    if (auth) auth.style.display = "block";
-    var main = document.getElementById("main") || document.body;
-    if (main) main.style.visibility = "visible";
-    var app = document.querySelector(".app") || document.querySelector(".wrap");
-    if (app) app.style.visibility = "visible";
-  }
-  /* the watchdog flips data-boot to "error"; this runs just after it */
-  setTimeout(fallback, (window.GNSession ? window.GNSession.WATCHDOG_MS : 8000) + 200);
-})();

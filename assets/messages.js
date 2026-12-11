@@ -522,7 +522,6 @@ watchAuth(async (current_) => {
     );
     return;
   }
-  const sameAccount = !!user && !!current_ && user.uid === current_.uid;
   user = current_;
   $("authChecking").style.display = "none"; // login state is now known
   if (stopInbox) {
@@ -546,8 +545,8 @@ watchAuth(async (current_) => {
   $("guest").style.display = "none";
   app.style.display = "grid";
   app.style.visibility = "visible";
-  /* coming back after a profile save is not a reason to blank the inbox */
-  listEl.innerHTML = sameAccount && Object.keys(chats).length ? listEl.innerHTML : skeletonRows();
+
+  listEl.innerHTML = skeletonRows();
   stopInbox = onValue(
     ref(db, "userChats/" + user.uid),
     (snap) => {
