@@ -5,7 +5,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const root = process.cwd();
@@ -216,4 +216,31 @@ test("the page-level couldn't-load card is gone", () => {
     /target\.tagName !== "SCRIPT"/,
     "a failed script must not raise a full-page card",
   );
+});
+
+/* ---------- every class a page uses must have a stylesheet that defines it ---------- */
+
+test("no page ships a class that no stylesheet defines", () => {
+  const pages = readdirSync(root).filter((f) => f.endsWith(".html"));
+  const sheets = {};
+  for (const f of readdirSync(join(root, "assets"))) {
+    if (f.endsWith(".css")) sheets[f] = readFileSync(join(root, "assets", f), "utf8");
+  }
+  const problems = [];
+  for (const page of pages) {
+    const html = readFileSync(join(root, page), "utf8");
+    /* only the sheets this page actually loads count */
+    const linked = [...html.matchAll(/<link rel="stylesheet" href="assets\/([a-z-]+\.css)"/g)].map(
+      (m) => m[1],
+    );
+    const loaded = linked.map((name) => sheets[name] || "").join("\n");
+    const classes = new Set();
+    for (const m of html.matchAll(/class="([^"]+)"/g)) {
+      for (const c of m[1].split(/\s+/)) if (c) classes.add(c);
+    }
+    for (const c of classes) {
+      if (!new RegExp("\\." + c + "(?![\\w-])").test(loaded)) problems.push(`${page}: .${c}`);
+    }
+  }
+  assert.deepEqual(problems, [], "these classes have no CSS: " + problems.slice(0, 8).join(", "));
 });
