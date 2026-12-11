@@ -1,8 +1,10 @@
 /* GoNetwork service worker: makes page switching instant and keeps the app usable on a bad
    connection. Deliberately conservative about data - it caches the *shell* (HTML, CSS, JS,
    fonts, the Firebase SDK) and never caches anything from /api/ or the database.
-   A page load is still a real load: nothing here can show stale posts or chats. */
-const VERSION = "gn-v6";
+   A page load is still a real load: nothing here can show stale posts or chats.
+   Strongest case: once the shell has been cached, an in-scope page navigation is served from
+   the cache with no network at all, so the navigation never even touches the Firebase SDK. */
+const VERSION = "gn-v7";
 const SHELL = VERSION + "-shell";
 const PAGES = VERSION + "-pages";
 
@@ -152,23 +154,28 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  /* HTML: network-first, so a deploy shows up immediately, with the cached copy as the fallback
-     when the network is slow or gone. */
+  /* HTML: the first visit to a page is network-first (so a deploy shows up on that visit), and
+     its copy is kept. After that the page is served straight from the shell cache - no network
+     round trip for the navigation and no re-download of anything it imports - while a background
+     revalidation keeps the copy up to date for the visit after this one. */
   if (isPage(url)) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(PAGES);
-        try {
+        const cached = await cache.match(request, { ignoreSearch: true });
+        if (!cached) {
           const response = await fetch(request);
           if (response.ok) cache.put(request, response.clone());
           return response;
-        } catch {
-          const cached = await cache.match(request, { ignoreSearch: true });
-          if (cached) return cached;
-          const shell = await caches.match("home.html");
-          if (shell) return shell;
-          throw new Error("offline");
         }
+        event.waitUntil(
+          fetch(request)
+            .then((response) => {
+              if (response.ok) return cache.put(request, response.clone());
+            })
+            .catch(() => {}), // offline: the cached page stays
+        );
+        return cached;
       })(),
     );
   }
