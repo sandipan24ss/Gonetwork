@@ -39,8 +39,13 @@ function clearCachesAndReload() {
     .then(() => (cachesApi ? cachesApi.keys() : []))
     .then((keys) => Promise.all(keys.map((k) => cachesApi.delete(k))))
     .then(() => {
+      /* Only this app's own cached copy. localStorage.clear() used to run here, which wiped the
+         keys Firebase uses to remember a login - so the user came back signed out and blamed the
+         app. Nothing outside the gn: namespace is touched any more. */
       try {
-        localStorage.clear();
+        Object.keys(localStorage)
+          .filter((k) => k.startsWith("gn:"))
+          .forEach((k) => localStorage.removeItem(k));
       } catch {
         /* private mode */
       }

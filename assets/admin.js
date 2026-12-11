@@ -5,10 +5,7 @@
      2. ADMIN_EMAIL + ADMIN_PASSWORD, which is what makes the backend set the `admin` custom claim.
    This page can never grant itself admin rights. It only shows what the API agrees to return, and
    every action is a POST that re-checks the claim on the server. Nothing secret is stored here. */
-import {
-  signInWithEmailAndPassword,
-  signOut,
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { auth, api, authError, report, watchAuth } from "./core.js";
 import {
   esc,
@@ -506,8 +503,13 @@ el.users?.addEventListener("click", async (event) => {
   }
 });
 
-/* Leaving the page signs the tab out, so the next person at this computer starts at the
-   login form. The admin claim stays on the account until "Lock dashboard" removes it. */
+/* Leaving the page re-locks the DASHBOARD, not the account. This used to call signOut(), which
+   ended the person's whole GoNetwork session just because they clicked away from /admin - one of
+   the ways users were being "logged out for no reason". The next visit starts at the admin
+   password step again; the normal login is untouched. */
 addEventListener("pagehide", () => {
-  if (auth.currentUser) signOut(auth).catch(() => {});
+  if (!auth.currentUser) return;
+  el.dashboard.style.display = "none";
+  el.adminForm.style.display = "none";
+  el.authBox.style.display = "none";
 });

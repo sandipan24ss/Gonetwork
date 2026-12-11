@@ -7,6 +7,8 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
+  setPersistence,
+  browserLocalPersistence,
   onAuthStateChanged,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -41,6 +43,12 @@ const simulate = { failSend: isLocal && params.get("failSend") === "1" };
    "app/duplicate-app"; getApps() hands back the instance that already exists instead. */
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+/* Stay signed in until the person signs out - on every browser, including the ones that pick a
+   weaker default. This is explicit on purpose: it is the product rule, not an accident of
+   whatever the SDK happens to choose for that device. Nothing here ever expires a session. */
+setPersistence(auth, browserLocalPersistence).catch((e) =>
+  report("core: could not set the login persistence", e),
+);
 export const db = getDatabase(app);
 
 /* ---------- one auth listener for the whole page ----------
