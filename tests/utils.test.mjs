@@ -29,6 +29,16 @@ import {
   dedupeById,
   sortNewestFirst,
   pagingCursor,
+  isVerifiedDealer,
+  roleLabel,
+  verifiedBadge,
+  cleanImageLinks,
+  imageFileProblem,
+  imageCountLabel,
+  statLabel,
+  applicationActions,
+  applicationStatusText,
+  applicationProgress,
 } from "../assets/utils.js";
 
 test("esc escapes HTML and handles null", () => {
@@ -339,4 +349,87 @@ test("pagingCursor is the oldest loaded record, with its id as tiebreak", () => 
     { id: "a", created: 10 },
   ]);
   assert.deepEqual(boundary, { created: 10, id: "a" }, "cursor is endBefore(created, id)");
+});
+
+/* ---------- dealer badges (added features) ---------- */
+
+test("only a backend-verified record counts as a verified dealer", () => {
+  assert.equal(isVerifiedDealer({ verified: true }), true);
+  assert.equal(isVerifiedDealer({ verified: "true" }), false, "a string is not the boolean claim");
+  assert.equal(isVerifiedDealer({ verified: 1 }), false);
+  assert.equal(isVerifiedDealer({ type: "Dealer" }), false, "the type alone is not proof");
+  assert.equal(isVerifiedDealer(null), false);
+});
+
+test("the role label follows the badge, not the request", () => {
+  assert.equal(roleLabel({ verified: true, type: "Dealer" }), "VERIFIED DEALER");
+  assert.equal(roleLabel({ type: "Dealer" }), "DEALER", "unverified is never called verified");
+  assert.equal(roleLabel({ type: "Buyer" }), "BUYER");
+  assert.equal(roleLabel(undefined), "BUYER");
+});
+
+test("the badge has words for screen readers and nothing for unverified posts", () => {
+  const badge = verifiedBadge({ verified: true });
+  assert.match(badge, /Verified dealer/);
+  assert.match(badge, /aria-hidden="true"/, "the tick itself is decorative");
+  assert.equal(verifiedBadge({ verified: false }), "");
+});
+
+/* ---------- image helpers ---------- */
+
+test("only https picture links survive, de-duplicated and capped", () => {
+  const list = [
+    "https://i.ibb.co/a.png",
+    "http://i.ibb.co/b.png",
+    "javascript:alert(1)",
+    " https://i.ibb.co/a.png ",
+    "https://i.ibb.co/c.png",
+    "",
+    null,
+  ];
+  assert.deepEqual(cleanImageLinks(list, 6), ["https://i.ibb.co/a.png", "https://i.ibb.co/c.png"]);
+  assert.equal(cleanImageLinks(list, 1).length, 1, "the cap is respected");
+  assert.deepEqual(cleanImageLinks("nope"), [], "a non-list is safe");
+  assert.deepEqual(cleanImageLinks(undefined), []);
+});
+
+test("a bad file is refused before any upload happens", () => {
+  assert.match(imageFileProblem(null), /Choose a picture/);
+  assert.match(imageFileProblem({ type: "application/pdf", size: 10 }), /JPG, PNG/);
+  assert.match(imageFileProblem({ type: "image/png", size: 6 * 1024 * 1024 }), /too large/);
+  assert.match(imageFileProblem({ type: "image/png", size: 0 }), /empty/);
+  assert.equal(imageFileProblem({ type: "image/png", size: 1024 }), null);
+});
+
+test("picture counts read naturally", () => {
+  assert.equal(imageCountLabel(0), "0 pictures");
+  assert.equal(imageCountLabel(1), "1 picture");
+  assert.equal(imageCountLabel(4), "4 pictures");
+  assert.equal(imageCountLabel("2"), "2 pictures");
+});
+
+/* ---------- admin dashboard helpers ---------- */
+
+test("stat captions never say '1 posts'", () => {
+  assert.equal(statLabel(1, "post", "posts"), "1 post");
+  assert.equal(statLabel(0, "post", "posts"), "0 posts");
+  assert.equal(statLabel(7, "post", "posts"), "7 posts");
+  assert.equal(statLabel(null, "post", "posts"), "0 posts");
+});
+
+test("an admin is only offered decisions that make sense for the current state", () => {
+  assert.deepEqual(applicationActions({ uid: "u", status: "pending" }), ["approve", "reject"]);
+  assert.deepEqual(applicationActions({ uid: "u", status: "approved" }), ["reject"]);
+  assert.deepEqual(applicationActions({ uid: "u", status: "rejected" }), ["approve"]);
+  assert.deepEqual(applicationActions({ uid: "u", status: "withdrawn" }), []);
+  assert.deepEqual(applicationActions(null), []);
+});
+
+test("application states have one wording everywhere", () => {
+  assert.equal(applicationStatusText("pending"), "Waiting for review");
+  assert.equal(applicationStatusText("rejected"), "Not approved");
+  assert.equal(applicationStatusText("nope"), "Unknown");
+  assert.equal(applicationProgress("pending"), 50);
+  assert.equal(applicationProgress("approved"), 100);
+  assert.equal(applicationProgress("none"), 0);
 });

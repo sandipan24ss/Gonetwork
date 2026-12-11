@@ -21,6 +21,47 @@ test("every script in package.json points at a file that exists", () => {
   }
 });
 
+/* ---------- the service worker is what makes a second page switch instant ---------- */
+const swSource = () => readFileSync(join(root, "sw.js"), "utf8");
+
+test("the service worker never caches the API, the database or a write", () => {
+  const sw = swSource();
+  assert.match(sw, /request\.method !== "GET"/, "non-GET requests must be ignored");
+  assert.match(sw, /pathname\.startsWith\("\/api\/"\)/, "API responses must never be cached");
+  assert.match(sw, /firebasedatabase/, "live database traffic must never be cached");
+});
+
+test("static files are trusted for a while instead of revalidated on every page switch", () => {
+  const sw = swSource();
+  assert.match(sw, /FRESH_MS/, "a freshness window keeps cached files from being refetched");
+  assert.match(
+    sw,
+    /cache\.match\(request, \{ ignoreSearch: true \}\)/,
+    "cache lookups ignore the query",
+  );
+});
+
+test("HTML stays network-first so a deploy shows up on the next load", () => {
+  const sw = swSource();
+  const pageBlock = sw.slice(sw.indexOf("if (isPage(url))"));
+  assert.ok(
+    pageBlock.indexOf("await fetch(request)") < pageBlock.indexOf("cache.match(request"),
+    "the network must be tried before the cached page",
+  );
+});
+
+test("assets get a long-lived cache header and the worker is never cached", () => {
+  const vercel = JSON.parse(readFileSync(join(root, "vercel.json"), "utf8"));
+  const headersFor = (source) =>
+    (vercel.headers.find((h) => h.source === source)?.headers || []).reduce(
+      (acc, h) => ({ ...acc, [h.key]: h.value }),
+      {},
+    );
+  assert.match(headersFor("/assets/(.*)")["Cache-Control"], /max-age=86400/);
+  assert.match(headersFor("/sw.js")["Cache-Control"], /no-cache/);
+  assert.match(headersFor("/(.*)")["Cache-Control"], /must-revalidate/);
+});
+
 test("CSP allows the Firebase CDN, the database and the backend", () => {
   const vercel = JSON.parse(readFileSync(join(root, "vercel.json"), "utf8"));
   const csp = vercel.headers
@@ -36,7 +77,15 @@ test("CSP allows the Firebase CDN, the database and the backend", () => {
 });
 
 test("no page links to a file that does not exist", () => {
-  for (const page of ["index.html", "home.html", "post.html", "messages.html", "group-buys.html"]) {
+  for (const page of [
+    "index.html",
+    "home.html",
+    "post.html",
+    "messages.html",
+    "group-buys.html",
+    "dealer.html",
+    "admin.html",
+  ]) {
     const html = readFileSync(join(root, page), "utf8");
     for (const m of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       const url = m[1];
@@ -45,5 +94,89 @@ test("no page links to a file that does not exist", () => {
       if (!target) continue;
       assert.ok(existsSync(join(root, target)), `${page} links to missing ${target}`);
     }
+  }
+});
+
+test("pictures are shown from the image host but never uploaded to it from the browser", () => {
+  const vercel = JSON.parse(readFileSync(join(root, "vercel.json"), "utf8"));
+  const csp = vercel.headers
+    .flatMap((h) => h.headers)
+    .find((h) => h.key === "Content-Security-Policy").value;
+  assert.match(csp, /img-src[^;]*https:\/\/i\.ibb\.co/, "pictures are displayed from ImgBB");
+  assert.match(csp, /img-src[^;]*https:\/\/\*\.ibb\.co/, "thumbnail hosts");
+  assert.doesNotMatch(
+    csp,
+    /connect-src[^;]*imgbb/,
+    "uploads go through our own API, so the CSP must not let the browser reach ImgBB",
+  );
+  const uploader = readFileSync(join(root, "assets", "upload.js"), "utf8");
+  assert.doesNotMatch(
+    uploader,
+    /api\.imgbb\.com|imgbb\.com\/1\/upload/,
+    "no direct upload URL in page code",
+  );
+  assert.match(uploader, /\/images\/upload/, "the page uploads through /api/images/upload");
+});
+
+test("the page uploads pictures to our own API, with the login token and no third-party key", () => {
+  const upload = readFileSync(join(root, "assets", "upload.js"), "utf8");
+  const core = readFileSync(join(root, "assets", "core.js"), "utf8");
+  assert.match(
+    upload,
+    /api\("\/images\/upload", null, \{ rawBody: file \}\)/,
+    "raw bytes go to our API",
+  );
+  assert.match(upload, /api\("\/images\/rules"/, "the limits come from the backend");
+  assert.match(
+    core,
+    /Authoriz\w*: "Bearer " \+ token|Authorization: "Bearer " \+ token/,
+    "the upload is authenticated",
+  );
+  assert.doesNotMatch(upload, /FormData|multipart/, "no third-party form is built in the page");
+  assert.doesNotMatch(
+    upload,
+    /key/i.test("") ? /x^/ : /\bkey\b\s*[:,]/,
+    "no upload key is handled in the page",
+  );
+});
+
+test("the admin page is not indexed by search engines", () => {
+  const html = readFileSync(join(root, "admin.html"), "utf8");
+  assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
+});
+
+test("no page contains an admin password or an image API key", () => {
+  for (const page of [
+    "index.html",
+    "home.html",
+    "post.html",
+    "messages.html",
+    "group-buys.html",
+    "dealer.html",
+    "admin.html",
+  ]) {
+    const html = readFileSync(join(root, page), "utf8");
+    assert.doesNotMatch(
+      html,
+      /IMGBB_API_KEY|ADMIN_PASSWORD|ADMIN_EMAIL/,
+      `${page} names a server secret`,
+    );
+  }
+  for (const file of [
+    "core.js",
+    "admin.js",
+    "dealer-page.js",
+    "upload.js",
+    "home.js",
+    "utils.js",
+  ]) {
+    const source = readFileSync(join(root, "assets", file), "utf8");
+    /* Naming a secret in a comment is fine (the code explains the flow); giving one a value
+       is not. The Firebase web apiKey in core.js is a public client identifier, not a secret. */
+    assert.doesNotMatch(
+      source,
+      /(IMGBB_API_KEY|ADMIN_PASSWORD|ADMIN_EMAIL)\s*[:=]\s*["'][^"']+["']/,
+      `${file} hard-codes a server secret`,
+    );
   }
 });

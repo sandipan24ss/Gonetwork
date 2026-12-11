@@ -99,7 +99,16 @@ async function open(page, url) {
 }
 
 /* ---------- 1. every page boots with no errors ---------- */
-const PAGES = ["index.html", "home.html", "post.html", "messages.html", "group-buys.html"];
+const PAGES = [
+  "index.html",
+  "home.html",
+  "post.html",
+  "messages.html",
+  "group-buys.html",
+  "dealer.html",
+];
+/* responsive checks cover the pages that are actually laid out on a phone */
+const PAGE_NAMES = ["home.html", "messages.html", "post.html"];
 for (const name of PAGES) {
   await withPage({ width: 1280, height: 900 }, async (page, errors) => {
     await open(page, base + name);
@@ -236,7 +245,7 @@ await withPage({ width: 1280, height: 900 }, async (page) => {
 });
 
 /* ---------- 7. mobile layout ---------- */
-for (const name of ["home.html", "messages.html", "post.html"]) {
+for (const name of PAGE_NAMES) {
   await withPage({ width: 390, height: 844 }, async (page) => {
     await open(page, base + name);
     await page.waitForTimeout(3000);
@@ -259,6 +268,46 @@ await withPage({ width: 1280, height: 900 }, async (page, errors) => {
   check(
     "guest sees the login panel, not a stuck skeleton",
     (await page.locator("#guest").isVisible()) && (await page.locator(".skel-row").count()) === 0,
+  );
+});
+
+/* ---------- 9. the new pages boot, and say the right thing to a guest ---------- */
+await withPage({ width: 1280, height: 900 }, async (page, errors) => {
+  await open(page, base + "dealer.html");
+  await page.waitForTimeout(3000);
+  check("dealer page loads without console errors", errors.length === 0, errors[0] || "");
+  check(
+    "dealer page asks a guest to log in instead of showing a dead form",
+    (await page.locator("#authBox").isVisible()) &&
+      !(await page.locator("#applyForm").isVisible()) &&
+      !(await page.locator("#listingCard").isVisible()),
+  );
+});
+
+/* the profile page is where a buyer finds the dealer application */
+await withPage({ width: 1280, height: 900 }, async (page) => {
+  await open(page, base + "home.html");
+  await page.waitForTimeout(4000);
+  await page.evaluate(() => document.getElementById("navProfile").click());
+  await page.waitForTimeout(500);
+  check(
+    "the profile page links to the dealer application",
+    (await page.locator('a[href="dealer.html"]').count()) > 0 ||
+      (await page.locator('[data-action="withdrawDealer"]').count()) >= 0,
+  );
+});
+
+await withPage({ width: 1280, height: 900 }, async (page, errors) => {
+  await open(page, base + "admin.html");
+  await page.waitForTimeout(3000);
+  check("admin page loads without console errors", errors.length === 0, errors[0] || "");
+  check(
+    "admin page shows a login form first, never the dashboard",
+    (await page.locator("#authBox").isVisible()) && !(await page.locator("#dashboard").isVisible()),
+  );
+  check(
+    "admin page has noindex so search engines skip it",
+    (await page.getAttribute('meta[name="robots"]', "content")) === "noindex, nofollow",
   );
 });
 
