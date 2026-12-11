@@ -4,7 +4,7 @@
    A page load is still a real load: nothing here can show stale posts or chats.
    Strongest case: once the shell has been cached, an in-scope page navigation is served from
    the cache with no network at all, so the navigation never even touches the Firebase SDK. */
-const VERSION = "gn-v7";
+const VERSION = "gn-v8";
 const SHELL = VERSION + "-shell";
 const PAGES = VERSION + "-pages";
 
@@ -25,6 +25,7 @@ const PRECACHE = [
   "assets/group-buys.css",
   "assets/a11y.css",
   "assets/core.js",
+  "assets/session.js",
   "assets/utils.js",
   "assets/offline.js",
   "assets/a11y.js",
@@ -58,6 +59,11 @@ self.addEventListener("install", (event) => {
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting()),
   );
+});
+
+/* Every page asks for an update on load; this makes the answer cheap. */
+self.addEventListener("message", (event) => {
+  if (event.data === "gn:check-update" && self.registration) self.registration.update();
 });
 
 self.addEventListener("activate", (event) => {
@@ -109,6 +115,18 @@ async function refresh(cache, request) {
   );
   headers.delete(STORED_AT);
   return new Response(body, { status: response.status, statusText: response.statusText, headers });
+}
+
+/* Re-fetches every shell file, at most once a minute (several pages can notice the same deploy). */
+let lastShellRefresh = 0;
+
+async function refreshShell() {
+  if (Date.now() - lastShellRefresh < 60000) return;
+  lastShellRefresh = Date.now();
+  const cache = await caches.open(SHELL);
+  await Promise.all(
+    PRECACHE.map((url) => cache.add(new Request(url, { cache: "reload" })).catch(() => {})),
+  );
 }
 
 const isPage = (url) => url.origin === self.location.origin && url.pathname.endsWith(".html");
@@ -168,10 +186,17 @@ self.addEventListener("fetch", (event) => {
           if (response.ok) cache.put(request, response.clone());
           return response;
         }
+        /* The page itself is cached, so serve it now - and while the user reads it, check whether
+           this page actually changed. A new deploy gets its fresh JavaScript straight away instead
+           of waiting for the ten-minute freshness window. */
         event.waitUntil(
           fetch(request)
-            .then((response) => {
-              if (response.ok) return cache.put(request, response.clone());
+            .then(async (response) => {
+              if (!response.ok) return;
+              const fresh = await response.clone().text();
+              const old = await cached.clone().text();
+              await cache.put(request, response.clone());
+              if (fresh !== old) await refreshShell(); // a deploy: re-fetch the whole shell
             })
             .catch(() => {}), // offline: the cached page stays
         );

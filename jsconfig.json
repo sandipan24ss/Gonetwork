@@ -11,7 +11,8 @@
     "types": []
   },
   "include": [
-    "assets/utils.js"
+    "assets/utils.js",
+    "assets/session-globals.d.ts"
   ],
   "exclude": [
     "node_modules"
