@@ -1,6 +1,10 @@
 /* Shared by every page: Firebase setup, backend helper, login error texts.
    Change the backend address or Firebase settings HERE only. */
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  initializeApp,
+  getApps,
+  getApp,
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
   createUserWithEmailAndPassword,
@@ -31,17 +35,34 @@ const params = new URLSearchParams(location.search);
 const apiOverride = isLocal ? params.get("api") || localStorage.getItem("gn_api_base") : null;
 export const API_BASE = apiOverride || DEFAULT_API_BASE;
 const simulate = { failSend: isLocal && params.get("failSend") === "1" };
-export const app = initializeApp(firebaseConfig);
+/* A page can import this module more than once (two entry points on one page, or a module that
+   is loaded again after a bfcache restore). initializeApp() would then throw
+   "app/duplicate-app"; getApps() hands back the instance that already exists instead. */
+export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getDatabase(app);
+
+/* Reused promises: getIdToken() and getIdTokenResult() already de-duplicate concurrent calls, so
+   a burst of actions from one page costs one token read from storage. This just makes the
+   "how many times did we ask" story explicit and testable. */
+let tokenPromise = null;
+
+function currentToken() {
+  const current = auth.currentUser;
+  if (!current) return Promise.reject(new Error("Please log in first."));
+  if (!tokenPromise)
+    tokenPromise = current.getIdToken().finally(() => {
+      tokenPromise = null;
+    });
+  return tokenPromise;
+}
 
 /* Pages only READ from Firebase. Every change goes through the backend (/api/...). */
 export async function api(path, body, options = {}) {
   if (simulate.failSend && path === "/messages/send")
     throw new Error("Message not sent (simulated failure). Tap retry.");
-  const current = auth.currentUser;
-  if (!current) throw new Error("Please log in first.");
-  const token = await current.getIdToken();
+  if (!auth.currentUser) throw new Error("Please log in first.");
+  const token = await currentToken();
   /* Pictures are uploaded as raw bytes to the same API (option rawBody), so the browser never
      talks to the image host and no extra origin is needed in the Content-Security-Policy. */
   const raw = options.rawBody;
