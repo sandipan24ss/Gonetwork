@@ -55,13 +55,21 @@ const AUTH_TIMEOUT_MS = 9000;
    line, which is why session.js arms its own watchdog first. */
 let authAnswer = null; // null = still unknown
 const authWaiters = [];
+let lastKey = null; // which account the last answer was about ("-" for nobody)
 
 function settleAuth(state, current) {
-  if (authAnswer === state) return;
+  /* Logging in, logging out, or switching account is a NEW answer about a NEW person. It used to be
+     swallowed here because the state ("guest" -> "guest") looked unchanged, which is exactly why the
+     screen kept showing the old state until a manual refresh. */
+  const key = current && current.uid ? current.uid : "-";
+  const changed = state !== authAnswer || key !== lastKey;
   authAnswer = state;
+  lastKey = key;
+  if (!changed) return;
   if (window.GNSession) window.GNSession.setAuth(state);
+  /* Subscribers are permanent: a page loads once but can be logged out and back in many times.
+     Emptying this list after the first answer is what left every screen frozen until a refresh. */
   const list = authWaiters.slice();
-  authWaiters.length = 0;
   for (const fn of list) {
     try {
       fn(current);
@@ -86,13 +94,11 @@ setTimeout(() => {
   settleAuth("failed", null);
 }, AUTH_TIMEOUT_MS);
 
-/* Subscribe to the login state: fn(current) runs immediately if the answer is already known. */
+/* Subscribe to the login state and STAY subscribed: fn(current) runs now if the answer is already
+   known, and again on every login, logout or account switch. */
 export function watchAuth(fn) {
-  if (authAnswer !== null) {
-    fn(auth.currentUser);
-    return;
-  }
   authWaiters.push(fn);
+  if (authAnswer !== null) fn(auth.currentUser);
 }
 
 /* "Checking…" must not lie: after the deadline the page can say the check failed. */

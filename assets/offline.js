@@ -2,7 +2,7 @@
    so CSS can show a banner, and announces the change politely. */
 /* One reload is allowed per deploy (bump this together with sw.js VERSION), so a broken cached
    build repairs itself the first time the new worker takes over. */
-const VERSION_KEY = "gn-v8";
+const VERSION_KEY = "gn-v10";
 (() => {
   const update = () => {
     const offline = navigator.onLine === false;
