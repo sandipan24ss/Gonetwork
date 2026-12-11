@@ -4,7 +4,7 @@
    A page load is still a real load: nothing here can show stale posts or chats.
    Strongest case: once the shell has been cached, an in-scope page navigation is served from
    the cache with no network at all, so the navigation never even touches the Firebase SDK. */
-const VERSION = "gn-v10";
+const VERSION = "gn-v8";
 const SHELL = VERSION + "-shell";
 const PAGES = VERSION + "-pages";
 
