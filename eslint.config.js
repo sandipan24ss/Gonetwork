@@ -16,6 +16,11 @@ export default [
     },
   },
   { files: ["assets/a11y.js"], languageOptions: { sourceType: "script" } },
+  /* the service worker runs in its own global scope */
+  {
+    files: ["sw.js"],
+    languageOptions: { ecmaVersion: 2023, sourceType: "script", globals: { ...globals.serviceworker } },
+  },
   {
     files: ["tests/**/*.mjs", "scripts/**/*.mjs"],
     languageOptions: {

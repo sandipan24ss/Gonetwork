@@ -88,6 +88,7 @@
         <div class="profile-avatar" id="profileAvatar">U</div>
         <h2 id="profileName">Your Name</h2>
         <p id="profileMeta">Individual buyer</p>
+        <p class="profile-badge" id="profileBadge" hidden></p>
         <div class="profile-stats">
           <div class="stat"><strong id="myPostCount">0</strong><span>Posts</span></div>
           <div class="stat"><strong id="myInterestCount">0</strong><span>Interests</span></div>
@@ -103,7 +104,9 @@
         <button type="button" data-action="showMyPosts" class="profile-option">
           <span>My posts</span><span>›</span>
         </button>
-        <div class="profile-option" style="cursor:default"><span class="dealer-link">Register as a dealer (coming soon)</span></div>
+        <div class="dealer-tracker" id="dealerTracker" aria-live="polite">
+          <span class="skel skel-line"></span>
+        </div>
         <button type="button" data-action="logout" class="profile-option">
           <span class="logout-link">Log out</span><span>›</span>
         </button>

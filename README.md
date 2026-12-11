@@ -274,3 +274,69 @@ The landing page now calls `authenticate("signup", …)` from `core.js` like eve
 the Firebase account, the display name and `/users/{uid}` are created the same way. A missing
 name is reported before the account is created, and profile-write failures are logged through
 `report()` instead of being swallowed.
+
+## 11. Dealer system, product pictures and the admin dashboard
+
+Everything in sections 1-10 still applies. This section covers what was **added**, and where the
+old behaviour is deliberately unchanged.
+
+### Pages
+
+| Page | Who it is for | What it does |
+|---|---|---|
+| `dealer.html` | any logged-in user | Apply to sell, track the application, and (once approved) publish, edit and delete listings with pictures |
+| `admin.html` | the admin account only | Counts, dealer applications with the business proof, approve/reject, reported content, post removal, account disabling |
+
+Both pages are plain HTML + one ES module, like the rest of the site. No build step was added.
+
+### The badge
+
+`verified` on a post or profile is never something the page can set. The backend writes it from the
+dealer row, and the feed draws the badge with `verifiedBadge()` / `roleLabel()` in `utils.js`:
+
+* the label reads `VERIFIED DEALER` only when `verified === true` (a `"true"` string does not count),
+* the tick is `aria-hidden`, and a screen reader hears "Verified dealer" as text,
+* an unverified "Dealer" post still says `DEALER`, never "verified".
+
+### Pictures
+
+`assets/upload.js` holds the picker and the upload. Everything goes **through our backend**:
+
+1. `POST /api/images/rules` gives the type, size and count limits (no key, no endpoint).
+2. `POST /api/images/upload` sends the raw file bytes to our API, which checks the login, the real
+   file type (from the bytes, not the header), the size and the rate limit, then forwards the
+   picture to ImgBB with a key that never leaves the server.
+3. The returned link is stored against that user, and only those links can be attached to a post.
+
+So the browser never reaches a third-party origin: the Content-Security-Policy only needs ImgBB in
+`img-src` (to display pictures), not in `connect-src`.
+
+The picker refuses the wrong file type or a file over 5 MB before any network call, shows per-file
+progress, and each thumbnail has a labelled remove button. A form cannot be submitted while a
+picture is still uploading, so a picture is never lost silently.
+
+### The admin area
+
+Two steps, both checked on the server: a normal Firebase login, then `ADMIN_EMAIL` +
+`ADMIN_PASSWORD`. Only the backend can set the `admin` custom claim, and every admin route
+re-checks it. The page contains no credentials, is `noindex, nofollow`, and "Lock dashboard"
+removes the claim again.
+
+### What did not change
+
+* the five existing pages keep their markup, styles and behaviour,
+* the existing API routes are untouched apart from `create_post` gaining `verified` and optional
+  `images` fields, and `edit_post` accepting `images`,
+* search, filters, paging, the message outbox and group-buys membership work exactly as before.
+
+### New tests
+
+* `tests/utils.test.mjs` - 9 new checks (badge truth table, label, image link cleaning, file
+  checks, picture counts, stat captions, application actions, status wording, progress)
+* `tests/config.test.mjs` - 3 new checks (CSP shows ImgBB pictures but blocks a browser upload to
+  it; the page uploads through `/api/images/upload` with the login token and handles no key; no
+  page hard-codes a server secret) and `admin.html` added to the link check
+* `tests/e2e.mjs` - 6 new browser checks (`dealer.html` and `admin.html` load with no console
+  errors and no axe violations, a guest is asked to log in instead of seeing a dead form, the
+  profile links to the dealer application, the admin page never shows the dashboard before login,
+  and the page is not indexable)
