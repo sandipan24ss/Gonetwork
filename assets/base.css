@@ -1340,3 +1340,47 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (max-width: 420px) {
   .card .actions .btn { flex: 1 1 100%; }
 }
+
+
+/* Navigation tap feedback: make every tab feel responsive on touch and mouse. */
+.bottom-nav .nav-btn {
+  position: relative;
+  border-radius: 13px;
+  transition: color .16s ease, background-color .16s ease, transform .16s ease;
+  touch-action: manipulation;
+}
+.bottom-nav .nav-btn .nav-icon,
+.bottom-nav .nav-btn .create-circle {
+  transform-origin: center;
+  transition: transform .16s cubic-bezier(.2,.8,.2,1), box-shadow .16s ease;
+}
+.bottom-nav .nav-btn:active {
+  background: var(--teal-wash);
+  transform: scale(.96);
+}
+.bottom-nav .nav-btn:active .nav-icon,
+.bottom-nav .nav-btn:active .create-circle {
+  transform: scale(.86);
+}
+.bottom-nav .nav-btn.active,
+.bottom-nav .nav-btn[aria-current="page"] {
+  color: var(--teal);
+  background: var(--teal-wash);
+}
+.bottom-nav .nav-btn.active .nav-icon,
+.bottom-nav .nav-btn[aria-current="page"] .nav-icon {
+  transform: translateY(-1px);
+}
+.bottom-nav .create-nav:active .create-circle {
+  box-shadow: 0 0 0 5px var(--teal-wash);
+}
+@media (hover: hover) {
+  .bottom-nav .nav-btn:hover {
+    color: var(--teal);
+    background: var(--teal-wash);
+  }
+}
+.bottom-nav .nav-btn:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--teal) 38%, transparent);
+  outline-offset: 2px;
+}
