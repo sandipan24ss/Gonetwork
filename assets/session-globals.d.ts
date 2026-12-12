@@ -21,6 +21,21 @@ interface GNSessionGlobal {
 }
 
 declare var GNSession: GNSessionGlobal;
+interface GNResumePlan {
+  probe: boolean;
+  refetch: boolean;
+  refresh: boolean;
+}
+
+interface GNResumeGlobal {
+  hiddenFor(): number;
+  checkConnection(): Promise<boolean>;
+  onTabResumed(fn: (plan: GNResumePlan & { healthy: boolean }) => void): () => void;
+}
+
 interface Window {
   GNSession?: GNSessionGlobal;
+  GNReconnect?: () => boolean;
+  GNCheckConnection?: () => Promise<boolean>;
+  GNResume?: GNResumeGlobal;
 }

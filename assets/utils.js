@@ -491,3 +491,63 @@ export function applicationStatusText(status) {
 export function applicationProgress(status) {
   return { none: 0, withdrawn: 0, pending: 50, rejected: 100, approved: 100 }[status] ?? 0;
 }
+
+/* ---------- timeouts and the "did the tab come back?" decision ----------
+   Both are pure helpers (no Firebase, no DOM) so they can be unit-tested: the resume logic used
+   to live inline in core.js, where nothing could reach it. */
+
+/* Resolve with `promise`, or reject with `Error(message)` after `ms`. The timer is always cleared,
+   so a fast promise never leaves a pending timeout behind, and a promise that rejects after the
+   deadline cannot become an unhandled rejection. */
+export function withTimeout(promise, ms, message) {
+  const limit = Number(ms) > 0 ? Number(ms) : 0;
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error(message || `That took longer than ${limit / 1000}s.`));
+    }, limit);
+    Promise.resolve(promise).then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+/* Thresholds for the tab-resume probe. Named so the tests assert on the same numbers the code uses. */
+export const RESUME = {
+  hiddenMsBeforeProbe: 15000, // a quick tab switch is not worth a round trip
+  hiddenMsBeforeRefetch: 60000, // this stale, the on-screen data is assumed out of date
+  hiddenMsBeforeTokenRefresh: 600000, // 10 minutes: long enough for a token to be worth re-reading
+  debounceMs: 2000, // the same resume reported twice (visibility + pageshow) runs once
+};
+
+/**
+ * What should happen when the tab comes back? Pure: takes the numbers, returns the plan.
+ *
+ *   probe    - ask the database whether the socket is really alive (always, once awake)
+ *   refetch  - re-ask for data EVEN IF something is on screen
+ *   refresh  - re-read the login token (it may have expired while the tab slept)
+ *
+ * A connection that was already down counts as "hidden too long": nothing arrived while it was
+ * down, so whatever is on screen is stale whatever the clock says.
+ */
+export function resumePlan({ hiddenMs = 0, healthy = true } = {}) {
+  const slept = Number(hiddenMs) || 0;
+  return {
+    probe: slept >= RESUME.hiddenMsBeforeProbe,
+    refetch: healthy === false || slept >= RESUME.hiddenMsBeforeRefetch,
+    refresh: slept >= RESUME.hiddenMsBeforeTokenRefresh,
+  };
+}

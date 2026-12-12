@@ -259,6 +259,16 @@ html[data-net="offline"] .net-banner {
 html[data-net="offline"] body {
   padding-top: 38px;
 }
+/* A message that is NOT the offline notice (the resume flow's "Reconnecting…", or a socket-down
+   message from session.js) has no data-net attribute to key off, so it is keyed off the text
+   itself. Same height as the offline case: the two can replace each other without the page
+   jumping, and neither one covers the header. */
+body:has(> .net-banner:not(:empty)) {
+  padding-top: 38px;
+}
+.net-banner:not(:empty) {
+  padding: var(--space-3) 14px;
+}
 
 /* ---------- dealer badges, product pictures, uploader, status tracker, admin ----------
    Added with the dealer system. Same visual language as the rest of the site: same fonts,

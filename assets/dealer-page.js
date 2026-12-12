@@ -9,7 +9,7 @@ import {
   equalTo,
   limitToFirst,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-import { db, api, report, watchAuth, onConnectionRestored } from "./core.js";
+import { db, api, report, watchAuth, onConnectionRestored, onTabResumed } from "./core.js";
 import { esc, timeAgo, createToast, confirmDialog, applicationStatusText } from "./utils.js";
 import { createImagePicker, uploadImage } from "./upload.js";
 
@@ -57,6 +57,11 @@ let listingsAnswered = false;
 
 /* a read that failed because the socket was down should not need a page reload to recover */
 onConnectionRestored(() => {
+  if (user) loadStatus();
+});
+
+/* The tab came back: the application status and the listings were read once and are stale. */
+onTabResumed(() => {
   if (user) loadStatus();
 });
 

@@ -15,6 +15,7 @@ import {
   watchAuth,
   connectionState,
   reconnectDatabase,
+  onTabResumed,
   onConnectionRestored,
 } from "./core.js";
 import {
@@ -199,8 +200,22 @@ function openChat(chat, pushHistory) {
   renderThread();
   renderInbox();
 
+  subscribeThread(chat.id);
+  if (window.matchMedia("(min-width:800px)").matches) input.focus();
+  else $("headName").focus();
+}
+
+/* The open conversation's live listener. Kept in a function of its own because a resume has to
+   re-make it (a socket that died silently may never replay it) WITHOUT reopening the chat: reopening
+   would clear the draft in the input, throw away the messages already on screen and jump the scroll
+   position. This only swaps the subscription; everything the person can see stays exactly as it is. */
+function subscribeThread(chatId) {
+  if (stopMessages) {
+    stopMessages();
+    stopMessages = null;
+  }
   stopMessages = onValue(
-    query(ref(db, `chats/${chat.id}/messages`), orderByChild("created"), limitToLast(200)),
+    query(ref(db, `chats/${chatId}/messages`), orderByChild("created"), limitToLast(200)),
     (snap) => {
       const list = [];
       snap.forEach((child) => {
@@ -219,8 +234,6 @@ function openChat(chat, pushHistory) {
       toast("Couldn't load this chat.", "error");
     },
   );
-  if (window.matchMedia("(min-width:800px)").matches) input.focus();
-  else $("headName").focus();
 }
 
 /* The badge comes from what the page already knows (the post someone arrived from carries the
@@ -679,6 +692,29 @@ listEl.addEventListener("click", (event) => {
 /* the socket returning is not the same as the browser coming back online: re-ask when it does */
 onConnectionRestored(() => {
   if (user && !Object.keys(chats).length) loadInbox();
+});
+
+/* The tab came back. Two things go stale while a phone sleeps: the inbox, and the OPEN
+   conversation's listener (the SDK may never replay it on a socket that died silently). Both are
+   re-subscribed, which is safe: each one cancels its previous subscription first. */
+onTabResumed((plan) => {
+  if (!user) return;
+  if (!plan || !plan.refetch) return; // a short switch: nothing went stale, touch nothing
+  loadInbox();
+  if (!current) {
+    renderInbox();
+    return;
+  }
+  /* Re-subscribe the open conversation, in place. NOT openChat(): that clears the composer, drops
+     the already-loaded messages and re-anchors the scroll - a resume must not throw away a
+     half-typed reply. Only the listener is replaced; the draft, the messages and the scroll
+     position are carried over, and the next snapshot is applied by the existing renderer. */
+  const scroll = thread.scrollTop;
+  const atBottom =
+    thread.scrollHeight - thread.scrollTop - thread.clientHeight < 120 || !thread.dataset.ready;
+  subscribeThread(current.id);
+  renderThread();
+  thread.scrollTop = atBottom ? thread.scrollHeight : scroll;
 });
 
 /* keep "5m / 2h" labels fresh */

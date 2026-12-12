@@ -75,6 +75,26 @@ a:focus-visible {
   border-bottom: 1px solid #f0dcae;
 }
 
+
+/* The resume probe's "Reload" escape hatch, inside the same banner line. Non-blocking: it is a
+   button beside the sentence, not a dialog over the page. */
+.net-banner .net-retry {
+  font: inherit;
+  font-weight: 700;
+  margin-left: var(--space-2);
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.net-banner .net-retry:hover,
+.net-banner .net-retry:focus-visible {
+  background: var(--amber-wash);
+  text-decoration: underline;
+}
+
 /* "Pause animation" - small, quiet, next to the heading. */
 .motion-toggle {
   position: absolute;

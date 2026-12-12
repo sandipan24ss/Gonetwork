@@ -22,6 +22,7 @@ import {
   connectionState,
   reconnectDatabase,
   onConnectionRestored,
+  onTabResumed,
 } from "./core.js";
 import {
   isVerifiedDealer,
@@ -35,6 +36,7 @@ import {
   matchesSearch,
   highlight,
   createToast,
+  withTimeout,
   dedupeById,
   mergePosts,
   boundaryFor,
@@ -210,14 +212,20 @@ function retryFeedIfHung(delay) {
   }, delay);
 }
 
-function startNewestListener() {
+/* `keep` = the person is already looking at posts (a resume, not a first paint). The old rows stay
+   on screen until the fresh snapshot replaces them: no skeleton, no flash, and a failed re-ask
+   leaves a readable page instead of an empty one. Only an explicit Reload/Reconnect clears it. */
+function startNewestListener(keep = false) {
   if (stopNewest) stopNewest();
   clearTimeout(hungRetry);
   cursor = null;
-  /* always start from the network: the skeleton shows while the live data is on its way */
-  posts = [];
-  postsLoaded = false;
-  postsLoading = true;
+  const keeping = keep === true && posts.length > 0;
+  if (!keeping) {
+    /* first paint: the skeleton shows while the live data is on its way */
+    posts = [];
+    postsLoaded = false;
+    postsLoading = true;
+  }
   postsFromCache = false;
   postsTimedOut = false;
   postsHung = false;
@@ -230,6 +238,9 @@ function startNewestListener() {
     postsHung = true;
     postsLoading = false;
     postsLoaded = true;
+    /* a resume that never answered: keep the rows that are already on screen and stop pretending
+       they are being refreshed */
+    if (posts.length) postsTimedOut = false;
     renderFeed();
   }, FEED_TIMEOUT_MS);
   /* the slow-network fallback: only after FEED_SLOW_MS of silence, and only for a logged-in user */
@@ -291,7 +302,14 @@ async function loadOlderPage() {
   if (loadingOlder || !cursor) return 0;
   loadingOlder = true;
   try {
-    const snap = await get(olderQuery(endBoundary(cursor), PAGE_SIZE));
+    /* A read with no deadline was the other half of "Load more" getting stuck: the socket dies,
+       get() never settles, the flag stays set and every later tap is refused. The `finally` below
+       resets it either way, so the button comes back. */
+    const snap = await withTimeout(
+      get(olderQuery(endBoundary(cursor), PAGE_SIZE)),
+      10000,
+      "The database did not answer. Check your connection and try again.",
+    );
     const older = applyPosts(snap);
     const before = posts.length;
     reconcileOptimistic(older);
@@ -304,7 +322,7 @@ async function loadOlderPage() {
     return added;
   } catch (error) {
     report("home: could not load older posts", error);
-    toast("Couldn't load older posts. Check your connection and try again.", "error");
+    toast(error && error.message ? error.message : "Couldn't load older posts. Try again.", "error");
     return 0;
   } finally {
     loadingOlder = false;
@@ -321,6 +339,18 @@ if (typeof window !== "undefined" && window.addEventListener) {
    never left Wi-Fi can still lose the database connection. The SDK replays the listen itself, so
    this only covers the case where the page had already given up and stopped listening. */
 onConnectionRestored(() => retryFeedIfHung(0));
+
+/* The tab came back. `.info/connected` can still say "true" after a phone sleeps, so core.js has
+   already probed the socket for real and tells us here what it found.
+   * unhealthy socket, or hidden longer than a minute: re-ask for the feed EVEN IF posts are on
+     screen - that is the stale-content case the user actually sees. What is on screen stays on
+     screen until the fresh snapshot arrives (startNewestListener(true)), so nothing flashes.
+   * the profile badge and the dealer status are cheap one-shot reads that go stale the same way. */
+onTabResumed((plan) => {
+  if (!plan || plan.refetch) startNewestListener(true);
+  renderProfile();
+  loadDealerStatus();
+});
 
 /* ---------- FIREBASE: LOGIN STATE + PROFILE ---------- */
 let stopProfileListener = null;

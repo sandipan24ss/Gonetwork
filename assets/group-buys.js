@@ -17,6 +17,7 @@ import {
   connectionState,
   reconnectDatabase,
   onConnectionRestored,
+  onTabResumed,
 } from "./core.js";
 import {
   esc,
@@ -129,7 +130,9 @@ function mergeGroups(incoming) {
   }
 }
 
-function startNewestListener() {
+/* `keep` = the list is already on screen (a resume), so it stays until the fresh answer arrives:
+   no skeleton flash, and a re-ask that fails leaves the page readable. */
+function startNewestListener(keep = false) {
   if (stopNewest) stopNewest();
   clearTimeout(listTimer);
   /* A read that never answers used to be indistinguishable from a slow one: this page had no
@@ -137,12 +140,15 @@ function startNewestListener() {
   listTimer = setTimeout(() => {
     if (loaded) return;
     loaded = true;
+    if (groups.length) return; // something is on screen: do not replace it with an error
     loadError = "timeout";
     render();
   }, LIST_TIMEOUT_MS);
-  groups = [];
+  if (!(keep === true && groups.length)) {
+    groups = [];
+    loaded = false;
+  }
   cursor = null;
-  loaded = false;
   stopNewest = onValue(
     groupsQuery(PAGE_SIZE),
     (snap) => {
@@ -207,6 +213,16 @@ if (typeof window !== "undefined" && window.addEventListener) {
 }
 /* the socket, not the network: same recovery path, see the note in core.js */
 onConnectionRestored(retryListIfHung);
+
+/* The tab came back, or the browser came back online. This is NOT the "nothing loaded" case above:
+   after a sleep the list on screen is stale even though the socket may claim to be up, so the list
+   is re-asked whenever core.js says the data is out of date (unhealthy socket, or hidden > 1 min).
+   The rows already on screen stay until the fresh snapshot arrives. */
+onTabResumed((plan) => {
+  if (plan && plan.refetch) startNewestListener(true);
+  // the "which groups am I in?" index is a one-shot read and goes stale the same way
+  loadMembership();
+});
 
 /* Membership resolution.
    - Preferred: one read of the /userGroups/{uid} index (the backend already writes it).
