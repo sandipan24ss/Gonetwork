@@ -101,6 +101,8 @@ const olderGroupsQuery = (boundary, size) =>
 let cursor = null; // boundary for the next older page
 let loadingOlder = false;
 let stopNewest = null;
+const LIST_TIMEOUT_MS = 12000;
+let listTimer = null;
 
 function applyGroups(snapshot) {
   const list = [];
@@ -122,12 +124,22 @@ function mergeGroups(incoming) {
 
 function startNewestListener() {
   if (stopNewest) stopNewest();
+  clearTimeout(listTimer);
+  /* A read that never answers used to be indistinguishable from a slow one: this page had no
+     deadline at all, so a silent database left "Loading group buys…" shimmering for ever. */
+  listTimer = setTimeout(() => {
+    if (loaded) return;
+    loaded = true;
+    loadError = "timeout";
+    render();
+  }, LIST_TIMEOUT_MS);
   groups = [];
   cursor = null;
   loaded = false;
   stopNewest = onValue(
     groupsQuery(PAGE_SIZE),
     (snap) => {
+      clearTimeout(listTimer);
       const newest = applyGroups(snap);
       const ids = new Set(newest.map((g) => g.id));
       const olderLoaded = groups.filter((g) => !ids.has(g.id)); // keep pages already fetched
@@ -139,6 +151,7 @@ function startNewestListener() {
       loadMembership();
     },
     (err) => {
+      clearTimeout(listTimer);
       report("group buys: could not read groups", err);
       loaded = true;
       loadError = String((err && err.code) || "error")
@@ -171,6 +184,15 @@ async function loadOlderGroups() {
 }
 
 startNewestListener();
+
+/* Retry only when nothing is on screen: a recovered connection should recover the page. */
+function retryListIfHung() {
+  if (loaded && groups.length) return;
+  startNewestListener();
+}
+if (typeof window !== "undefined" && window.addEventListener) {
+  window.addEventListener("online", retryListIfHung);
+}
 
 /* Membership resolution.
    - Preferred: one read of the /userGroups/{uid} index (the backend already writes it).
@@ -289,8 +311,10 @@ function render() {
       '<div class="empty"><h3>Couldn\'t load group buys</h3><p>' +
       (loadError === "denied"
         ? "The database is not allowing reads yet. Check the Firebase database rules."
-        : "Check your internet connection and refresh the page.") +
-      "</p></div>";
+        : loadError === "timeout"
+          ? "The database did not answer in time. Check your internet connection and try again."
+          : "Check your internet connection and refresh the page.") +
+      '</p><button type="button" class="btn btn-main" data-action="retryList">Try again</button></div>';
     return;
   }
   const needsUser = filter === "joined" || filter === "mine"; // these views depend on who you are
@@ -808,6 +832,7 @@ addEventListener("keydown", (e) => {
 
 bindActions({
   loadMore,
+  retryList: () => startNewestListener(),
   setFilter,
   openCreate,
   closeModal,

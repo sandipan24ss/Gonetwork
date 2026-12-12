@@ -38,6 +38,9 @@ let user = null;
 let chats = {}; // my inbox, live
 let current = null; // { id, uid, name, product }
 let stopMessages = null;
+const INBOX_TIMEOUT_MS = 12000;
+let inboxTimer = null;
+let inboxAnswered = false;
 let stopInbox = null;
 let urlHandled = false;
 let loadedMessages = [];
@@ -509,6 +512,42 @@ async function handleUrl() {
   );
 }
 
+/* Loads (or reloads) the inbox. A function so a timeout can offer "Try again" without a page
+   reload: the database listener is a live subscription, so re-asking is safe and cheap. */
+function loadInbox() {
+  if (!user) return;
+  if (stopInbox) {
+    stopInbox();
+    stopInbox = null;
+  }
+  inboxAnswered = false;
+  listEl.innerHTML = skeletonRows();
+  /* No deadline meant a silent database left this skeleton up for ever. */
+  clearTimeout(inboxTimer);
+  inboxTimer = setTimeout(() => {
+    if (inboxAnswered) return;
+    listEl.innerHTML =
+      '<div class="empty"><h3>Couldn\'t load messages</h3><p>The database did not answer in time. Check your internet connection.</p><button type="button" class="btn btn-main" data-action="retryInbox">Try again</button></div>';
+  }, INBOX_TIMEOUT_MS);
+  stopInbox = onValue(
+    ref(db, "userChats/" + user.uid),
+    (snap) => {
+      inboxAnswered = true;
+      clearTimeout(inboxTimer);
+      chats = snap.val() || {};
+      renderInbox();
+      if (current) markRead();
+      handleUrl();
+    },
+    (err) => {
+      inboxAnswered = true;
+      clearTimeout(inboxTimer);
+      console.error(err);
+      listEl.innerHTML = `<div class="empty"><h3>Couldn't load messages</h3><p>Check your internet connection and the Firebase database rules, then refresh.</p></div>`;
+    },
+  );
+}
+
 /* ---------- LOGIN STATE ---------- */
 watchAuth(async (current_) => {
   if (!current_ && GNSession.status.auth === "failed") {
@@ -524,6 +563,7 @@ watchAuth(async (current_) => {
   }
   user = current_;
   $("authChecking").style.display = "none"; // login state is now known
+  clearTimeout(inboxTimer);
   if (stopInbox) {
     stopInbox();
     stopInbox = null;
@@ -546,20 +586,7 @@ watchAuth(async (current_) => {
   app.style.display = "grid";
   app.style.visibility = "visible";
 
-  listEl.innerHTML = skeletonRows();
-  stopInbox = onValue(
-    ref(db, "userChats/" + user.uid),
-    (snap) => {
-      chats = snap.val() || {};
-      renderInbox();
-      if (current) markRead();
-      handleUrl();
-    },
-    (err) => {
-      console.error(err);
-      listEl.innerHTML = `<div class="empty"><h3>Couldn't load messages</h3><p>Check your internet connection and the Firebase database rules, then refresh.</p></div>`;
-    },
-  );
+  loadInbox();
 });
 
 /* ---------- LOGIN / SIGN UP FORM ---------- */
@@ -610,6 +637,13 @@ thread.addEventListener("click", (event) => {
   const id = el.dataset.arg;
   if (el.dataset.action === "retry") retry(id);
   else if (el.dataset.action === "discard") discardFailed(id, el);
+});
+
+/* "Try again" in the inbox error state: a failed read is recoverable without a reload */
+listEl.addEventListener("click", (event) => {
+  const el = event.target.closest('[data-action="retryInbox"]');
+  if (!el) return;
+  loadInbox();
 });
 
 /* keep "5m / 2h" labels fresh */

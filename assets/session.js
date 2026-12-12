@@ -166,6 +166,21 @@
     clearTimeout(watchdog);
   }
 
+  /* Once the page is genuinely working, a card raised during a slow start is no longer true.
+     Nothing did this before: showError() set hidden = false and no code path anywhere set it back,
+     so one slow eight seconds left a permanent "this page didn't finish loading" over a page that
+     had recovered. It is only removed when boot actually reached "ready". */
+  function clearError() {
+    var el = document.getElementById("bootError");
+    if (!el) return;
+    el.hidden = true;
+    try {
+      document.documentElement.removeAttribute("data-boot-detail");
+    } catch {
+      /* ignore */
+    }
+  }
+
   /* ---------- auth state, with one shared answer per page ---------- */
   function onAuth(fn) {
     waiting.push(fn);
@@ -178,6 +193,8 @@
     if (state === "signed-in" || state === "guest") {
       clearWatchdog();
       markBoot("ready", "auth");
+      /* a card from a slow start is stale now: the page knows who it is talking to */
+      clearError();
     } else if (state === "failed") {
       clearWatchdog();
       markBoot("error", "auth");
@@ -228,6 +245,7 @@
       watchData: watchData,
       markBoot: markBoot,
       showError: showError,
+      clearError: clearError,
       actionsReady: actionsReady,
       clearWatchdog: clearWatchdog,
       WATCHDOG_MS: WATCHDOG_MS,

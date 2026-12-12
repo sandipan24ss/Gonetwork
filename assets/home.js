@@ -45,6 +45,7 @@ let pendingAction = null; // what the user clicked before being asked to log in;
 let authFailed = false, // the login state could not be read (network / blocked SDK)
   authReady = false,
   profileReady = false,
+  profileFailed = false,
   chatsReady = false;
 let postsError = "";
 let user = null; // Firebase user, or null for guests
@@ -176,8 +177,26 @@ function reconcileOptimistic(list) {
   }
 }
 
+/* The feed listener is started once, at module load, and was never started again. If that first
+   attempt failed - the connection came up before the socket did, the tab was asleep, a read was
+   denied and then allowed - the page stayed dead for the life of the tab, even after the network
+   came back. This retries only when nothing is showing, never on a healthy page. */
+let hungRetry = null;
+const PROFILE_TIMEOUT_MS = 12000;
+let profileTimer = null;
+function retryFeedIfHung(delay) {
+  clearTimeout(hungRetry);
+  if (postsLoaded && posts.length) return; // something is on screen: nothing to retry
+  hungRetry = setTimeout(() => {
+    if (postsLoaded && posts.length) return;
+    /* the SDK reuses the existing subscription, so this is a re-ask, not a second one */
+    startNewestListener();
+  }, delay);
+}
+
 function startNewestListener() {
   if (stopNewest) stopNewest();
+  clearTimeout(hungRetry);
   cursor = null;
   /* always start from the network: the skeleton shows while the live data is on its way */
   posts = [];
@@ -268,6 +287,11 @@ async function loadOlderPage() {
 
 startNewestListener();
 
+/* The browser tells us when it gets its connection back; a page that died quietly should wake up. */
+if (typeof window !== "undefined" && window.addEventListener) {
+  window.addEventListener("online", () => retryFeedIfHung(0));
+}
+
 /* ---------- FIREBASE: LOGIN STATE + PROFILE ---------- */
 let stopProfileListener = null;
 let stopChatsListener = null;
@@ -288,6 +312,18 @@ watchAuth((current) => {
   user = current;
   authReady = true;
   profileReady = !current;
+  profileFailed = false;
+  clearTimeout(profileTimer);
+  if (current) {
+    /* The profile row is a second, independent read. It had no deadline, so a silent database
+       left the three shimmer lines on the Profile tab for ever. */
+    profileTimer = setTimeout(() => {
+      if (profileReady) return;
+      profileFailed = true;
+      profileReady = true;
+      renderProfile();
+    }, PROFILE_TIMEOUT_MS);
+  }
   chatsReady = !current;
   profile = {};
   if (stopProfileListener) {
@@ -319,12 +355,14 @@ watchAuth((current) => {
     stopProfileListener = onValue(
       ref(db, "users/" + current.uid),
       (snapshot) => {
+        clearTimeout(profileTimer);
         profile = snapshot.val() || {};
         profileReady = true;
         renderProfile();
         renderFeed();
       },
       (error) => {
+        clearTimeout(profileTimer);
         console.error(error);
         profileReady = true;
         renderProfile();
@@ -335,6 +373,8 @@ watchAuth((current) => {
   }
   renderProfile();
   renderFeed();
+  /* auth resolved but the feed produced nothing: one more ask now that the page can identify itself */
+  if (current && !posts.length) retryFeedIfHung(0);
   if (current && pendingAction && document.getElementById("authModal").classList.contains("show")) {
     const resume = pendingAction;
     pendingAction = null;
@@ -853,6 +893,8 @@ function renderProfile() {
   renderDealerTracker();
   document.getElementById("profileDetails").innerHTML = !profileReady
     ? '<span class="skel skel-line"></span><span class="skel skel-line"></span><span class="skel skel-line"></span>'
+    : profileFailed
+    ? '<p class="feed-note">Your profile details could not be loaded. Check your connection and refresh.</p>'
     : detailRow("Business name", profile.business) +
       detailRow("Phone number", profile.phone) +
       detailRow("Location", profile.location) +

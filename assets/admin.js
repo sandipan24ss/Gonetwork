@@ -41,6 +41,7 @@ let unlocking = false;
 
 /* ---------- step 1: who is logged in ---------- */
 watchAuth((current) => {
+  if (window.GNSession && GNSession.clearError) GNSession.clearError();
   el.checking.style.display = "none";
   /* No login, or the login check failed: show the sign-in form. An error card here would leave the
      admin with nothing to tap, and the server is the only thing that can grant admin rights. */

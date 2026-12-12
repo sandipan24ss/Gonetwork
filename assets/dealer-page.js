@@ -51,10 +51,17 @@ const picker = createImagePicker({
   max: 6,
 });
 
+const LISTINGS_TIMEOUT_MS = 12000; // a one-shot read with no answer is not "still loading"
+let listingsTimer = null;
+let listingsAnswered = false;
+
 /* ---------- who is here ---------- */
 watchAuth(async (current) => {
   user = current;
   el.checking.style.display = "none";
+  el.checking.setAttribute("aria-busy", "false");
+  /* The answer arrived, so the page is usable: retire any card a slow start raised. */
+  if (window.GNSession && GNSession.clearError) GNSession.clearError();
   /* No login, or the login check failed: show the sign-in form and let the person apply. The page
      must never sit on "Checking…" or hide the form behind an error card - the form is the point. */
   el.authBox.style.display = current ? "none" : "block";
@@ -244,6 +251,15 @@ el.applyForm?.addEventListener("submit", async (event) => {
 /* ---------- listings ---------- */
 async function loadListings() {
   el.myListings.setAttribute("aria-busy", "true");
+  /* A one-shot read here had no deadline: a silent database left aria-busy="true" for ever. */
+  clearTimeout(listingsTimer);
+  listingsTimer = setTimeout(() => {
+    if (listingsAnswered) return;
+    el.myListings.innerHTML =
+      '<p class="feed-note">Your listings did not load in time. Check your connection and try again.</p>';
+    el.myListings.setAttribute("aria-busy", "false");
+  }, LISTINGS_TIMEOUT_MS);
+  listingsAnswered = false;
   try {
     /* Only this dealer's listings, newest first, capped: the browser never downloads the table.
        The database rules keep the read scoped the same way the feed does. */
@@ -261,6 +277,8 @@ async function loadListings() {
     el.myListings.innerHTML =
       '<p class="feed-note">Your listings could not be loaded. Please refresh.</p>';
   }
+  listingsAnswered = true;
+  clearTimeout(listingsTimer);
   el.myListings.setAttribute("aria-busy", "false");
 }
 

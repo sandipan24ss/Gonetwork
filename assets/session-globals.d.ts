@@ -14,6 +14,7 @@ interface GNSessionGlobal {
   watchData(name: string, observer?: { stop?: () => void }, onTimeout?: () => void): unknown;
   markBoot(state: string, detail?: string): void;
   showError(title: string, body: string): void;
+  clearError(): void;
   actionsReady(): void;
   clearWatchdog(): void;
   WATCHDOG_MS: number;
