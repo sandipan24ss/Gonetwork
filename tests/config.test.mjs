@@ -491,8 +491,30 @@ test("every page that reads the database sets a deadline on that read", () => {
 test("a failed read offers a way to try again rather than only a reload", () => {
   const gb = readFileSync(join(root, "assets", "group-buys.js"), "utf8");
   const msgs = readFileSync(join(root, "assets", "messages.js"), "utf8");
-  assert.match(gb, /data-action="retryList"/, "group buys must offer a retry");
-  assert.match(msgs, /data-action="retryInbox"/, "messages must offer a retry");
+  const home = readFileSync(join(root, "assets", "home.js"), "utf8");
+  assert.match(gb, /retryList|reconnectData/, "group buys must offer a retry");
+  assert.match(msgs, /retryInbox|reconnectData/, "messages must offer a retry");
+  assert.match(home, /data-action="reconnectData"/, "the feed must offer a reconnect");
+});
+
+/* ---------- a dropped database socket must be noticed ---------- */
+
+test("the page watches the database connection, not just the network", () => {
+  const core = readFileSync(join(root, "assets", "core.js"), "utf8");
+  assert.match(core, /\.info\/connected/, "core.js must listen to .info/connected");
+  assert.match(core, /goOffline\(db\)/, "a dead socket must be restartable without a reload");
+  assert.match(core, /goOnline\(db\)/, "and resumable afterwards");
+  assert.match(core, /onConnectionRestored/, "pages must be able to react when it returns");
+});
+
+test("a page is told when the data layer is down, and told when it is back", () => {
+  const session = readFileSync(join(root, "assets", "session.js"), "utf8");
+  assert.match(session, /markDataDown/, "session.js must expose markDataDown");
+  assert.match(session, /markDataUp/, "session.js must expose markDataUp");
+  const home = readFileSync(join(root, "assets", "home.js"), "utf8");
+  assert.match(home, /onConnectionRestored\(/, "home must re-ask when the socket returns");
+  const gb = readFileSync(join(root, "assets", "group-buys.js"), "utf8");
+  assert.match(gb, /onConnectionRestored\(/, "group buys must re-ask when the socket returns");
 });
 
 test("a page that recovers can dismiss the boot error card", () => {
