@@ -206,16 +206,19 @@ test("paginate slices, counts and reports what is left", () => {
 
 /* ---------- message outbox ---------- */
 
-test("mergeOutbox appends unsent messages after the server list", () => {
+test("mergeOutbox appends unsent messages after the server list and assigns the local sender", () => {
   const server = [{ id: "s1", text: "hi", created: 1 }];
   const outbox = [
     { id: "o1", text: "sending", created: 2, state: "sending" },
     { id: "o2", text: "failed", created: 3, state: "failed" },
   ];
-  const merged = mergeOutbox(server, outbox);
+  const merged = mergeOutbox(server, outbox, "my-uid");
   assert.equal(merged.length, 3);
   assert.equal(merged[0].id, "s1");
   assert.equal(merged.at(-1).state, "failed");
+  assert.equal(merged[1].from, "my-uid", "an optimistic outgoing bubble is aligned as mine");
+  assert.equal(merged[2].from, "my-uid", "failed outgoing messages retain the sender identity");
+  assert.equal(outbox[0].from, undefined, "the source outbox entry is not mutated");
   assert.deepEqual(server, [{ id: "s1", text: "hi", created: 1 }], "input is not mutated");
 });
 
