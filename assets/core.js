@@ -118,11 +118,28 @@ get(ref(db, ".info/connected"))
   .then((snap) => noteConnectivity(snap.val() === true))
   .catch((e) => report("core: could not read the connection state", e));
 
-onValue(
-  ref(db, ".info/connected"),
-  (snap) => noteConnectivity(snap.val() === true),
-  (e) => report("core: could not watch the database connection", e),
-);
+/* The subscription is held in a variable so it can be re-created: goOffline() cancels every
+   listen, including this one, so a manual Reconnect used to leave the page blind to the very
+   failure it was recovering from. */
+let stopConnectivity = null;
+
+function watchConnectivity() {
+  if (stopConnectivity) {
+    try {
+      stopConnectivity();
+    } catch {
+      /* already gone */
+    }
+    stopConnectivity = null;
+  }
+  stopConnectivity = onValue(
+    ref(db, ".info/connected"),
+    (snap) => noteConnectivity(snap.val() === true),
+    (e) => report("core: could not watch the database connection", e),
+  );
+}
+
+watchConnectivity();
 
 /* Run `fn` when the socket comes back after having been down. Returns an unsubscribe. */
 export function onConnectionRestored(fn) {
@@ -155,6 +172,11 @@ export function reconnectDatabase() {
       } catch (e) {
         report("core: could not resume the database connection", e);
       }
+      /* goOffline cancelled every listen, this one included: put the watchdog back, or the next
+         silent drop would go unnoticed. listen() answers from the local cache first, so the page
+         is not left in "connecting" while the new socket handshakes. */
+      watchConnectivity();
+      if (CONNECTIVITY.everUp) noteConnectivity(false); // the new socket is not up yet
     }, 250);
     return true;
   } catch (e) {

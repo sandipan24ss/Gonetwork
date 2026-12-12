@@ -320,23 +320,81 @@ export function dedupeById(list) {
   return out;
 }
 
+/* Plain string comparison, NOT localeCompare: the cursor below and the database both order keys
+   by raw string, and a locale-aware compare puts "a" before "B" while the database does not. Two
+   different ideas of "the next key" is how a row gets skipped at a page boundary. */
 export function sortNewestFirst(list) {
   return [...(list || [])].sort((a, b) => {
     const byDate = (b.created || 0) - (a.created || 0);
     if (byDate !== 0) return byDate;
-    return String(b.id || "").localeCompare(String(a.id || "")); // stable tiebreak
+    const ax = String(a.id || "");
+    const bx = String(b.id || "");
+    return ax < bx ? 1 : ax > bx ? -1 : 0; // newest key first
   });
 }
 
-/* The (created, id) pair to pass to endBefore() when asking for the next older page. */
+/* ---------- paging cursor ----------
+   The feed runs newest-first. `orderByChild("created")` on the database sorts ASCENDING, so:
+     * the first page is asked for with limitToLast(N)                      -> the N newest rows
+     * the next page  is asked for with endBefore(boundary) + limitToLast(N) -> the N rows just
+       older than what is already on screen
+
+   `endBefore(value, key)` takes the ordering VALUE and the row KEY as two separate arguments.
+   The SDK does the joining: over REST it serialises them as one `endBefore="value,key"` parameter,
+   and over the websocket as two fields. So the key handed over here must be the raw row id - not a
+   pre-joined string, which would be compared as a literal and stop the page advancing. (Probing the
+   REST endpoint directly suggested otherwise; the SDK source settles it.) */
+
+export function pageCursorAt(row) {
+  if (!row || typeof row !== "object") return null;
+  const created = row.created;
+  if (typeof created !== "number") return null;
+  return { created, id: String(row.id) };
+}
+
+/* The two arguments endBefore() wants, in one place so the pages cannot disagree. */
+export function endBoundary(cursor) {
+  return cursor ? { value: cursor.created, key: cursor.id } : null;
+}
+
+/* The oldest row of what is loaded: the boundary for the next older page. */
 export function pagingCursor(list) {
-  const oldest = (list || []).reduce((acc, item) => {
-    if (!acc) return item;
-    if ((item.created || 0) < (acc.created || 0)) return item;
-    if ((item.created || 0) === (acc.created || 0) && String(item.id) < String(acc.id)) return item;
+  const rows = (list || []).filter((item) => item && typeof item.created === "number");
+  if (!rows.length) return null;
+  const oldest = rows.reduce((acc, item) => {
+    if (item.created < acc.created) return item;
+    if (item.created === acc.created && String(item.id) < String(acc.id)) return item;
     return acc;
-  }, null);
-  return oldest ? { created: oldest.created, id: oldest.id } : null;
+  });
+  return pageCursorAt(oldest);
+}
+
+/* Fold a live page into the list already on screen.
+
+   `live` wins over a stale copy of the same row that was paged in earlier, which is why it comes
+   first: dedupeById keeps the first occurrence. The result is sorted newest-first and de-duplicated,
+   so a live update can neither duplicate a row nor drop one. */
+export function mergePosts(live, paged) {
+  return sortNewestFirst(dedupeById([...(live || []), ...(paged || [])]));
+}
+
+/* The boundary for the next older page.
+
+   It is ALWAYS the oldest row of the complete merged list - never of the live window alone. When
+   older pages are on screen and a new post arrives, the live window slides forward; taking its
+   oldest row as the boundary would move the cursor backwards, re-reading pages that are already
+   displayed and then declaring the list finished while older rows remain. `exhausted` is the only
+   thing that clears the cursor: a read that returned a short page proved there is nothing older. */
+export function boundaryFor(merged, exhausted) {
+  return exhausted ? null : pagingCursor(merged);
+}
+
+/* After a page arrives: the next boundary, or null when the database returned a short page
+   (nothing older exists, so the "load more" control should disappear honestly). */
+export function nextCursor(list, pageSize) {
+  const rows = list || [];
+  if (rows.length < pageSize) return null;
+  return pagingCursor(rows);
 }
 
 /* ---------- dealer badge + image helpers (added with the dealer system) ---------- */

@@ -7,7 +7,7 @@ import {
   onValue,
   query,
   orderByChild,
-  limitToFirst,
+  limitToLast,
   endBefore,
   get,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
@@ -36,8 +36,9 @@ import {
   highlight,
   createToast,
   dedupeById,
-  sortNewestFirst,
-  pagingCursor,
+  mergePosts,
+  boundaryFor,
+  endBoundary,
   verifiedBadge,
   roleLabel,
   applicationStatusText,
@@ -159,18 +160,22 @@ function setCategory(category, button) {
 /* ---------- FIREBASE: POSTS ----------
    Newest page: one live listener on the newest PAGE_SIZE posts, so new posts appear
    without a refresh.
-   Older pages: one-shot reads with endBefore(oldest.created, oldest.id), which is a
-   real database range query — not a slice of an already downloaded list.
-   Sorting and de-duplication are applied on every merge, so paging can never produce
-   duplicates or reorder the feed. */
-const postsQuery = (size) => query(ref(db, "posts"), orderByChild("created"), limitToFirst(size));
+   Older pages: one-shot reads with endBefore(the oldest row on screen), which is a real
+   database range query — not a slice of an already downloaded list.
+
+   DIRECTION MATTERS. orderByChild("created") sorts ASCENDING on the database, so:
+     newest page  = limitToLast(N)                              (the N most recent)
+     next page    = endBefore(oldest) + limitToLast(N)           (the N just older than that)
+   The earlier code used limitToFirst for both, which returned the N OLDEST posts and then
+   walked towards newer rows that were already on screen: "load more" added nothing, for ever.
+
+   endBefore(value, key) takes the ordering VALUE and the row KEY as two separate arguments, and
+   the SDK does the joining itself: over REST it sends endBefore="value,key", over the websocket it
+   sends two fields. So the second argument is the RAW row id. A pre-joined `${created}_${id}`
+   string is compared as a literal key that matches nothing, and paging stops dead. */
+const postsQuery = (size) => query(ref(db, "posts"), orderByChild("created"), limitToLast(size));
 const olderQuery = (boundary, size) =>
-  query(
-    ref(db, "posts"),
-    orderByChild("created"),
-    endBefore(boundary.created, boundary.id),
-    limitToFirst(size),
-  );
+  query(ref(db, "posts"), orderByChild("created"), endBefore(boundary.value, boundary.key), limitToLast(size));
 
 function applyPosts(snapshot) {
   const list = [];
@@ -250,8 +255,14 @@ function startNewestListener() {
          update does not throw away pages the user already loaded */
       const newestIds = new Set(newest.map((p) => p.id));
       const older = posts.filter((p) => !newestIds.has(p.id));
-      posts = sortNewestFirst(dedupeById([...newest, ...older]));
-      cursor = pagingCursor(posts);
+      /* The live window wins over a stale copy of the same row; sortNewestFirst + dedupeById mean
+         a live update can neither duplicate a row nor drop one. */
+      posts = mergePosts(newest, older);
+      /* The boundary is the OLDEST row of the whole merged list, not of the live window. When older
+         pages are on screen and a new post arrives, the live window slides forward; taking its
+         oldest row would move the cursor backwards, re-read pages that are already displayed and
+         then stop while older rows remain. Only a short first read means "nothing older exists". */
+      cursor = boundaryFor(posts, newest.length < PAGE_SIZE && older.length === 0);
       postsLoaded = true;
       postsLoading = false;
       postsTimedOut = false;
@@ -280,13 +291,17 @@ async function loadOlderPage() {
   if (loadingOlder || !cursor) return 0;
   loadingOlder = true;
   try {
-    const snap = await get(olderQuery(cursor, PAGE_SIZE));
+    const snap = await get(olderQuery(endBoundary(cursor), PAGE_SIZE));
     const older = applyPosts(snap);
     const before = posts.length;
     reconcileOptimistic(older);
-    posts = sortNewestFirst(dedupeById([...posts, ...older]));
-    cursor = pagingCursor(posts);
-    return posts.length - before;
+    posts = mergePosts(posts, older);
+    /* A short page is the end of the list: stop offering "load more" instead of letting it sit
+       there adding zero rows for ever. Anything that arrived but was already on screen must not
+       count as progress, or a page of pure overlap would loop. */
+    const added = posts.length - before;
+    cursor = boundaryFor(posts, older.length < PAGE_SIZE || added === 0);
+    return added;
   } catch (error) {
     report("home: could not load older posts", error);
     toast("Couldn't load older posts. Check your connection and try again.", "error");
@@ -617,17 +632,21 @@ function cardHTML(post, query, own, interested) {
   </article>`;
 }
 
-/* "Load more" shows how many posts are left and is a real button, so it is
-   keyboard reachable and announced as a control rather than a link. */
-function loadMoreControl(page) {
-  if (!page.hasMore) {
-    return page.total > PAGE_SIZE ? `<p class="feed-note">That's all ${page.total} posts.</p>` : "";
+/* "Load more" is a real button, so it is keyboard reachable and announced as a control rather
+   than a link. With database paging the number of posts left is NOT known - only the database can
+   say - so the button no longer promises a count it cannot know. It disappears exactly when the
+   cursor runs out, which happens only when the database returned a short page. */
+function loadMoreControl(shownCount) {
+  if (!cursor) {
+    return shownCount > PAGE_SIZE
+      ? `<p class="feed-note">That's every post (${shownCount} shown).</p>`
+      : "";
   }
-  const left = page.remaining;
   return `<div class="load-more-wrap">
-    <button class="load-more" data-action="loadMore" aria-label="Load ${Math.min(left, PAGE_SIZE)} more posts, ${left} remaining">
-      Load more posts <span aria-hidden="true">(${left} left)</span>
+    <button class="load-more" data-action="loadMore" aria-label="Load older posts">
+      Load older posts
     </button>
+    <span class="sr-only">${shownCount} posts shown so far</span>
   </div>`;
 }
 
@@ -639,12 +658,15 @@ function resetPaging() {
 
 /* ---------- PAGINATION (database) ---------- */
 async function loadMore(arg, button) {
+  /* One guard, in ONE place. This used to set `loadingOlder = true` and then call
+     loadOlderPage(), whose first line is `if (loadingOlder || !cursor) return 0` - so the fetch
+     it asked for was refused by its own flag and "Load more" never added a single row, whatever
+     the query looked like. The button is disabled here, so a second tap cannot start a second
+     read; loadOlderPage sets and clears the flag around the actual read. */
+  if (loadingOlder || !cursor) return;
   if (button) button.disabled = true; // no double fetch before the state updates
-  if (!cursor) return;
-  loadingOlder = true;
   renderFeed(); // shows the "Loading older posts…" state
   await loadOlderPage();
-  loadingOlder = false;
   renderFeed();
   /* after the re-render the old button is gone, so put focus on its replacement */
   const next = document.querySelector('[data-action="loadMore"]');

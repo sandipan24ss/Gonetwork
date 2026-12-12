@@ -4,7 +4,6 @@ import {
   get,
   query,
   orderByChild,
-  limitToFirst,
   limitToLast,
   endBefore,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
@@ -35,6 +34,7 @@ import {
   dedupeById,
   sortNewestFirst,
   pagingCursor,
+  endBoundary,
 } from "./utils.js";
 
 /* ---------- state ---------- */
@@ -96,17 +96,15 @@ function setFilter(f, btn) {
 
 /* ---------- live data (read only) ----------
    Newest page is live; older pages are real database range reads with
-   endBefore(oldest.created, oldest.id). Nothing is implied to be complete:
+   endBefore(the oldest row on screen). Nothing is implied to be complete:
    the end-of-results line only appears when the database returns no older rows. */
+/* orderByChild sorts ASCENDING on the database, so newest-first means limitToLast, and the next
+   page is endBefore(oldest) + limitToLast - never limitToFirst, which returned the OLDEST groups
+   and then walked towards newer ones that were already on screen. See the note in home.js. */
 const groupsQuery = (size) =>
-  query(ref(db, "groupBuys"), orderByChild("created"), limitToFirst(size));
+  query(ref(db, "groupBuys"), orderByChild("created"), limitToLast(size));
 const olderGroupsQuery = (boundary, size) =>
-  query(
-    ref(db, "groupBuys"),
-    orderByChild("created"),
-    endBefore(boundary.created, boundary.id),
-    limitToFirst(size),
-  );
+  query(ref(db, "groupBuys"), orderByChild("created"), endBefore(boundary.value, boundary.key), limitToLast(size));
 
 let cursor = null; // boundary for the next older page
 let loadingOlder = false;
@@ -125,7 +123,6 @@ function applyGroups(snapshot) {
 
 function mergeGroups(incoming) {
   groups = sortNewestFirst(dedupeById([...groups, ...incoming]));
-  cursor = pagingCursor(groups);
   for (const g of groups) {
     if (delta[g.id] && !busy[g.id] && Number(g.memberCount || 1) !== delta[g.id].base)
       delete delta[g.id];
@@ -155,6 +152,8 @@ function startNewestListener() {
       const olderLoaded = groups.filter((g) => !ids.has(g.id)); // keep pages already fetched
       groups = [];
       mergeGroups([...newest, ...olderLoaded]);
+      /* a short first page means there is nothing older to ask for */
+      cursor = newest.length >= PAGE_SIZE ? pagingCursor(groups) : null;
       loaded = true;
       loadError = "";
       render();
@@ -179,11 +178,14 @@ async function loadOlderGroups() {
   if (loadingOlder || !cursor) return 0;
   loadingOlder = true;
   try {
-    const snap = await get(olderGroupsQuery(cursor, PAGE_SIZE));
+    const snap = await get(olderGroupsQuery(endBoundary(cursor), PAGE_SIZE));
     const older = applyGroups(snap);
     const before = groups.length;
     mergeGroups(older);
-    return groups.length - before;
+    const added = groups.length - before;
+    /* short page = end of the list; a page of pure overlap must not loop for ever */
+    cursor = older.length >= PAGE_SIZE && added > 0 ? pagingCursor(groups) : null;
+    return added;
   } catch (err) {
     report("group buys: could not load older groups", err);
     toast("Couldn't load older groups. Check your connection and try again.", "error");
@@ -244,7 +246,10 @@ async function loadMembership() {
     const snap = await get(ref(db, "userGroups/" + me));
     if (ticket !== membershipRequest) return;
     const set = membershipsFrom(snap.val());
-    if (set) {
+    /* An EMPTY index is not proof of "member of nothing": a user who joined before the index was
+       maintained has no rows yet. Only an index with entries is trusted; anything else falls
+       through to the per-group probe, which is always correct. */
+    if (set && set.size > 0) {
       for (const g of groups) if (!isMine(g) && !(g.id in joined)) joined[g.id] = set.has(g.id);
       membershipReady = true;
       render();
@@ -434,8 +439,9 @@ function loadMoreControl(shownCount) {
     : "";
 }
 async function loadMore() {
+  /* same trap as the feed: loadOlderGroups() refuses the call if `loadingOlder` is already set,
+     so the caller must not set it first. */
   if (!cursor || loadingOlder) return;
-  loadingOlder = true;
   render(); // "Loading older groups…"
   await loadOlderGroups();
   loadingOlder = false;

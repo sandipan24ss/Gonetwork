@@ -364,11 +364,20 @@ function markRead() {
   if (!current || !user) return;
   const entry = chats[current.id];
   if (!entry || !entry.unread) return;
-  if (markingRead || readClearedFor === current.id) return; // one request per conversation
-  readClearedFor = current.id;
+  /* One request per conversation was too strict: a message arriving WHILE the chat is open puts
+     the flag back, and the guard then blocked the request for the rest of the visit, so the badge
+     stayed lit. The guard now keys on the message it cleared - a newer lastTime is a new reason to
+     ask, the same one is not. */
+  const stamp = entry.lastTime || 0;
+  if (markingRead) return;
+  if (readClearedFor && readClearedFor.id === current.id && readClearedFor.stamp >= stamp) return;
+  readClearedFor = { id: current.id, stamp, uid: current.uid };
   markingRead = true;
   api("/messages/read", { to: current.uid })
-    .catch(() => {})
+    .catch(() => {
+      /* the clear did not happen: drop the stamp so the next snapshot tries again */
+      if (readClearedFor && readClearedFor.id === current.id) readClearedFor = null;
+    })
     .finally(() => {
       markingRead = false;
     });
