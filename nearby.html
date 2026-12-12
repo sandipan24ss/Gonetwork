@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Nearby discovery - GoNetwork</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/a11y.css">
+<link rel="stylesheet" href="assets/nearby.css">
+</head>
+<body>
+<a class="skip-link" href="#nearbyMain">Skip to nearby search</a>
+<header class="nearby-header"><a class="nearby-brand" href="home.html"><span class="nearby-brand-mark">G</span>GoNetwork</a><a href="home.html">Back to Home</a></header>
+<main id="nearbyMain" class="nearby-main" tabindex="-1">
+  <section class="nearby-intro"><span class="nearby-eyebrow">LOCAL BUYING NETWORK</span><h1>Discover people nearby</h1><p>Find buyers and sellers around you who are posting about the same products.</p></section>
+  <section class="nearby-location card" id="location-settings" aria-labelledby="locationTitle">
+    <div class="nearby-section-title"><div><h2 id="locationTitle">Your discovery location</h2><p id="locationStatus" role="status">Checking your saved location…</p></div><span class="nearby-pin" aria-hidden="true">⌖</span></div>
+    <label for="areaInput">Area name</label>
+    <input id="areaInput" type="text" maxlength="80" placeholder="e.g. Malbazar, Jalpaiguri" autocomplete="address-level2">
+    <p class="nearby-help">Your exact coordinates are rounded before saving. Other users only see an approximate distance, never your coordinates.</p>
+    <div class="nearby-actions"><button class="nearby-primary" id="enableLocation" type="button">Use my current location</button><button class="nearby-secondary" id="removeLocation" type="button" hidden>Remove saved location</button></div>
+    <p class="nearby-error" id="locationError" role="alert"></p>
+  </section>
+  <section class="nearby-search card" aria-labelledby="searchTitle">
+    <h2 id="searchTitle">Search nearby posts</h2>
+    <form id="nearbyForm">
+      <label for="productInput">What are you looking for?</label>
+      <input id="productInput" type="search" minlength="2" maxlength="80" placeholder="e.g. used car, cement, smartphone" required>
+      <div class="nearby-fields">
+        <div><label for="categoryInput">Category</label><select id="categoryInput"><option value="">All categories</option><option>Electronics</option><option>Mobile Phones & Accessories</option><option>Computers & Accessories</option><option>Cars & Car Accessories</option><option>Bikes & Bike Accessories</option><option>Home Appliances</option><option>Furniture</option><option>Construction Materials</option><option>Clothing</option><option>Agriculture</option><option>Other</option></select></div>
+        <div><label for="radiusInput">Within distance</label><select id="radiusInput"><option value="10">10 km</option><option value="25">25 km</option><option value="50" selected>50 km</option><option value="69">69 km</option><option value="100">100 km</option></select></div>
+      </div>
+      <button class="nearby-primary nearby-search-button" id="searchNearby" type="submit">Search nearby</button>
+    </form>
+    <p class="nearby-error" id="searchError" role="alert"></p>
+    <div class="nearby-results-heading"><h2>Matching posts</h2><span id="resultCount" aria-live="polite"></span></div>
+    <div id="nearbyResults" class="nearby-results"><div class="nearby-empty">Set your location and search for a product to discover matching posts.</div></div>
+  </section>
+  <p class="nearby-privacy">Location sharing is optional. You can remove your saved discovery location at any time.</p>
+</main>
+<div class="nearby-toast" id="nearbyToast" role="status" aria-live="polite"></div>
+<script src="assets/session.js" defer></script>
+<script type="module" src="assets/nearby.js"></script>
+<script src="assets/a11y.js" defer></script>
+</body>
+</html>
