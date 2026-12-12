@@ -9,6 +9,20 @@
  * sheet, so nothing already working changes appearance. Colours come from the tokens in home.css.
  */
 
+/* ---------- link baseline ----------
+   Without this, any <a> that is styled as a component still inherits the user-agent's blue
+   underline on pages whose sheet has no `a` rule. The bottom navigation is built from <a>
+   elements, which is how it ended up as blue underlined text. */
+a {
+  color: inherit;
+  text-decoration: none;
+}
+a:focus-visible {
+  outline: 2px solid var(--teal-ink);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
 /* ---------- accessibility helpers ---------- */
 
 /* Visible to screen readers, invisible on screen. Used instead of display:none, which would
@@ -109,7 +123,7 @@
 .skel {
   display: block;
   border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, var(--soft) 25%, var(--soft) 37%, var(--soft) 63%);
+  background: linear-gradient(90deg, var(--skel-a) 25%, var(--skel-b) 37%, var(--skel-a) 63%);
   background-size: 400% 100%;
   animation: skel-shimmer 1.4s ease-in-out infinite;
 }
@@ -132,6 +146,12 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+.skel-btn {
+  display: inline-block;
+  width: 104px;
+  height: 44px;
+  border-radius: var(--radius-full);
 }
 .skel-card {
   padding: var(--space-5);
@@ -181,7 +201,7 @@
   padding: var(--space-6);
   border: 1px solid var(--line, var(--line));
   border-radius: var(--radius-lg);
-  background: var(--soft);
+  background: var(--skel-a);
 }
 .auth-box h2 {
   margin: 0 0 8px;
@@ -370,7 +390,7 @@
   padding: var(--space-5) 22px;
   border: 1px dashed var(--teal-wash);
   border-radius: var(--radius-lg);
-  background: var(--soft);
+  background: var(--skel-a);
 }
 .uploader legend {
   padding: 0 6px;
@@ -597,10 +617,18 @@
    sign-up-only switch were copied into home.css, messages.css and group-buys.css - byte for byte
    identical in all three. They live here once now, so a change to the nav is a change in one file. */
 
+/* Phone: five tabs share the width, so the label is one line at 11px. */
 .nav-btn {
   border: 0;
   background: transparent;
   color: var(--muted);
+  text-decoration: none; /* belt and braces: never let a link style leak in */
+  -webkit-appearance: none;
+  appearance: none;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -614,6 +642,29 @@
 .nav-icon {
   font-size: var(--text-xl);
   line-height: var(--leading-tight);
+}
+
+.nav-btn > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: var(--leading-none);
+}
+
+/* Small phones: five tabs share ~320px, so the label tightens rather than wraps. */
+@media (max-width: 380px) {
+  .nav-btn {
+    font-size: var(--text-2xs);
+    gap: 3px;
+  }
+  .nav-icon {
+    font-size: var(--text-lg);
+  }
+  .nav-btn > span:last-child {
+    letter-spacing: -0.01em;
+    padding-inline: 1px;
+  }
 }
 
 .nav-btn.active {

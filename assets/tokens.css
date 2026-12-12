@@ -30,6 +30,8 @@
   --surface: #ffffff;
   --page: #f0f9f8;
   --soft: #f7fafb; /* tinted panels */
+  --skel-a: #e3ebed; /* skeleton base */
+  --skel-b: #f2f7f8; /* skeleton highlight */
   --tint: #eff9f8; /* the pale teal wash used by chips and stat blocks */
   --tint-line: #e4f1f0; /* the matching hairline for --tint */
 
@@ -55,6 +57,7 @@
 
   /* ---------- type ----------
      Seven sizes, down from 33. Everything else snaps to the nearest step. */
+  --text-2xs: 10.5px; /* tight nav labels on small phones */
   --text-xs: 12px; /* captions, meta */
   --text-sm: 13.5px; /* labels, hints */
   --text-base: 15px; /* body */
@@ -64,6 +67,7 @@
   --text-2xl: 34px; /* hero */
 
   /* Four line heights, down from 14. */
+  --leading-none: 1.2; /* single-line labels */
   --leading-tight: 1.25;
   --leading-normal: 1.45;
   --leading-relaxed: 1.55;

@@ -104,7 +104,7 @@ a.nav-btn {
 .skel {
   display: block;
   border-radius: var(--radius-md);
-  background: linear-gradient(90deg, var(--soft) 25%, var(--soft) 50%, var(--soft) 75%);
+  background: linear-gradient(90deg, var(--skel-a) 25%, var(--skel-b) 37%, var(--skel-a) 63%);
   background-size: 200% 100%;
   animation: skel 1.3s ease-in-out infinite;
 }
@@ -356,7 +356,7 @@ html[data-net="offline"] body {
   border: 1px dashed #c7d5db;
   border-radius: var(--radius-lg);
   padding: var(--space-4);
-  background: var(--soft);
+  background: var(--skel-a);
 }
 .uploader-row {
   display: flex;
@@ -397,7 +397,7 @@ html[data-net="offline"] body {
   border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--line);
-  background: var(--soft);
+  background: var(--skel-a);
 }
 .thumb img {
   width: 100%;
