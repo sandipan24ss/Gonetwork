@@ -1238,3 +1238,20 @@ addEventListener("popstate", (event) =>
 );
 renderFeed();
 renderProfile();
+
+
+/* Nearby location prompt: users can dismiss it and configure location later in Profile. */
+watchAuth((current) => {
+  const nudge = document.getElementById("nearbyNudge");
+  if (!nudge || !current) return;
+  const dismissedKey = "gn:nearby-nudge-dismissed:" + current.uid;
+  if (localStorage.getItem(dismissedKey) === "1") return;
+  api("/nearby/location", { action: "status" })
+    .then((result) => { if (!result.saved) nudge.hidden = false; })
+    .catch((error) => report("home: nearby location status", error));
+});
+document.getElementById("skipNearbyNudge")?.addEventListener("click", () => {
+  const current = auth.currentUser;
+  if (current) localStorage.setItem("gn:nearby-nudge-dismissed:" + current.uid, "1");
+  document.getElementById("nearbyNudge").hidden = true;
+});
