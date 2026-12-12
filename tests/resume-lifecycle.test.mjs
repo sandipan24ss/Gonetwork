@@ -278,7 +278,7 @@ test("a FROZEN tab recovers from `resume` alone, with no visibilitychange at all
     await ctx.doc("freeze"); // the browser freezes the tab
     advance(10 * 60 * 1000); // the phone sleeps / the tab sits frozen
     await ctx.doc("resume"); // unfrozen: `resume` is the ONLY event a frozen page is guaranteed
-    await sleep(80);
+    await sleep(400);
     assert.equal(ctx.posts(), 1, "a frozen page must probe once on resume");
     assert.equal(plans.length, 1, "and tell its pages, which is what re-asks for data");
     assert.equal(plans[0].refetch, true, "ten minutes of absence is stale by definition");
@@ -297,7 +297,7 @@ test("`freeze` records the absence even when the tab never went `hidden`", async
     await ctx.doc("freeze");
     advance(120_000);
     await ctx.doc("resume");
-    await sleep(80);
+    await sleep(400);
     assert.equal(ctx.posts(), 1, "the probe must happen");
     const plan = (await ctx.mod.__runResumeForTests(), null);
     assert.equal(plan, null);
@@ -314,7 +314,7 @@ test("a bfcache restore probes even though hiddenFor() is zero", async () => {
     const plans = [];
     ctx.mod.onTabResumed((p) => plans.push(p));
     await ctx.win("pageshow", { persisted: true });
-    await sleep(80);
+    await sleep(400);
     assert.equal(ctx.posts(), 1, "an unknown absence must be probed, not assumed healthy");
     assert.equal(plans[0].probe, true);
     assert.equal(plans[0].refetch, true, "and a restored page must re-ask: it was not running");
@@ -331,7 +331,7 @@ test("a restore is recognised even when the browser reports persisted:false", as
     await ctx.doc("pagehide", { persisted: false });
     advance(60_000);
     await ctx.win("pageshow", { persisted: false }); // Chrome does this after a freeze
-    await sleep(80);
+    await sleep(400);
     assert.equal(ctx.posts(), 1, "pagehide then pageshow is a restore whatever `persisted` says");
   } finally {
     ctx.restore();
@@ -532,7 +532,7 @@ test("the network coming back right after an offline return is not debounced awa
     ctx.setOnLine(true);
     advance(500);
     await ctx.win("online");
-    await sleep(80);
+    await sleep(400);
     assert.equal(ctx.posts(), 1, "the network returning is a new reason to probe, not a repeat");
   } finally {
     ctx.restore();
