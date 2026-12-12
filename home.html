@@ -56,6 +56,8 @@
     </div>
   </div>
 
+  <div class="nearby-nudge" id="nearbyNudge" hidden role="region" aria-label="Nearby discovery"><div><strong>Find people buying near you</strong><p>Discover matching posts from opted-in users around your area.</p></div><div class="nearby-nudge-actions"><a href="nearby.html">Set up location</a><button type="button" id="skipNearbyNudge">Skip</button></div></div>
+
   <div class="categories">
     <button class="category-btn active" data-action="setCategory" data-arg="All">All</button>
     <button class="category-btn" data-action="setCategory" data-arg="Buyer">Buyers</button>
@@ -108,6 +110,7 @@
       </div>
 
       <div class="profile-options">
+        <a href="nearby.html#location-settings" class="profile-option"><span>Nearby location</span><span>›</span></a>
         <button type="button" data-action="editProfile" class="profile-option">
           <span>Edit profile</span><span>›</span>
         </button>
@@ -128,6 +131,8 @@
 
 </main>
 </div>
+
+<a class="nearby-float" href="nearby.html" aria-label="Discover nearby buyers and sellers" title="Discover nearby"><span aria-hidden="true">⌖</span></a>
 
 <nav class="bottom-nav">
   <button class="nav-btn active" id="navHome" data-action="showPage" data-arg="home">
