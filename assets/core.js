@@ -110,6 +110,12 @@ const CONNECTIVITY = { state: "unknown", everUp: false, down: [] };
 
 function noteConnectivity(connected) {
   const was = CONNECTIVITY.state;
+  try {
+    if (window.GNSession && window.GNSession.log)
+      window.GNSession.log("database socket: " + (connected ? "connected" : "not connected"));
+  } catch {
+    /* optional */
+  }
   if (connected) {
     CONNECTIVITY.state = "up";
     CONNECTIVITY.everUp = true;
@@ -813,4 +819,10 @@ export const authError = (e) =>
    Keeps the console useful (context + error) instead of a bare console.error. */
 export function report(where, error) {
   console.error("[gonetwork] " + where, error);
+  try {
+    if (window.GNSession && window.GNSession.log)
+      window.GNSession.log(where + (error && error.message ? " - " + error.message : ""));
+  } catch {
+    /* the flight recorder is optional */
+  }
 }
