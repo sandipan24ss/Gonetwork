@@ -533,6 +533,7 @@ test("the network coming back right after an offline return is not debounced awa
     advance(500);
     await ctx.win("online");
     await sleep(400);
+    assert.equal(ctx.env.online.length, 1, "one online event must perform one socket rebuild");
     assert.equal(ctx.posts(), 1, "the network returning is a new reason to probe, not a repeat");
   } finally {
     ctx.restore();
