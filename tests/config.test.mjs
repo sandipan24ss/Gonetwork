@@ -339,3 +339,56 @@ test("every CSS variable that is used is also defined", () => {
   const missing = [...used].filter((v) => !defined.has(v));
   assert.deepEqual(missing, [], "undefined variables: " + missing.join(", "));
 });
+
+/* ---------- shapes and brand colour must survive future passes ---------- */
+
+test("cards and panels are never given a full-pill radius", () => {
+  const offenders = [];
+  for (const f of readdirSync(join(root, "assets")).filter((f) => f.endsWith(".css"))) {
+    const css = readFileSync(join(root, "assets", f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      const [, selector, body] = m;
+      if (!/border-radius:\s*var\(--radius-full\)/.test(body)) continue;
+      /* pills, dots, badges, avatars, chips and buttons are MEANT to be round */
+      const PILL = /badge|dot|pill|avatar|chip|tag|btn|cta|spinner|spin|toggle|handle/i;
+      const parts = selector
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean);
+      for (const part of parts) {
+        if (PILL.test(part)) continue;
+        if (/card|panel|form|field|box|section|tracker|uploader|container/i.test(part)) {
+          offenders.push(`${f}: ${part}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(offenders, [], "these should be rounded rectangles: " + offenders.join(", "));
+});
+
+test("a surface is never the same colour as its own border", () => {
+  const offenders = [];
+  for (const f of readdirSync(join(root, "assets")).filter((f) => f.endsWith(".css"))) {
+    const css = readFileSync(join(root, "assets", f), "utf8");
+    for (const m of css.matchAll(/\{([^}]*)\}/g)) {
+      const body = m[1];
+      if (/background:\s*var\(--soft\).*border:\s*1px solid var\(--soft\)/s.test(body)) {
+        offenders.push(f);
+      }
+    }
+  }
+  assert.deepEqual(offenders, [], "invisible element in: " + offenders.join(", "));
+});
+
+test("the brand gradients are not flattened into a single colour", () => {
+  for (const f of ["home.css", "group-buys.css", "messages.css"]) {
+    const css = readFileSync(join(root, "assets", f), "utf8");
+    for (const m of css.matchAll(/linear-gradient\([^)]*\)/g)) {
+      const stops = m[0].match(/var\(--[a-z-]+\)|#[0-9a-f]{3,8}/gi) || [];
+      assert.ok(
+        new Set(stops).size > 1,
+        `${f} has a one-colour gradient (${m[0]}) - a colour pass flattened it`,
+      );
+    }
+  }
+});
