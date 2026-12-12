@@ -19,12 +19,9 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getDatabase,
-  get,
   goOffline,
   goOnline,
   onValue,
-  query,
-  limitToLast,
   ref,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import { withTimeout, resumePlan, RESUME } from "./utils.js";
@@ -170,6 +167,34 @@ function watchConnectivity() {
   );
 }
 
+/* goOnline() only starts reconnection; it does not mean the WebSocket is ready.
+   Wait for the live SDK signal before page-level refetches are allowed to run. */
+function waitForSocketConnected(timeoutMs = 8000) {
+  return new Promise((resolve) => {
+    let stop = null;
+    let timer = null;
+    let settled = false;
+    const finish = (connected) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (stop) stop();
+      resolve(connected);
+    };
+    timer = setTimeout(() => finish(false), timeoutMs);
+    stop = onValue(
+      ref(db, ".info/connected"),
+      (snap) => {
+        if (snap.val() === true) finish(true);
+      },
+      (e) => {
+        report("core: could not confirm the rebuilt database connection", e);
+        finish(false);
+      },
+    );
+  });
+}
+
 watchConnectivity();
 
 /* Run `fn` when the socket comes back after having been down. Returns an unsubscribe. */
@@ -231,6 +256,11 @@ export function reconnectDatabase() {
          is not left in "connecting" while the new socket handshakes. */
       watchConnectivity();
       if (CONNECTIVITY.everUp) noteConnectivity(false); // the new socket is not up yet
+      const connected = await waitForSocketConnected();
+      if (!connected) {
+        report("core: database socket did not reconnect before the deadline");
+        return false;
+      }
       return true;
     } catch (e) {
       report("core: could not restart the database connection", e);
@@ -317,26 +347,29 @@ function sinceLastResume() {
   return lastDoneAt ? nowMs() - lastDoneAt : Infinity;
 }
 
-/* The probe. One real read with a deadline: if it does not answer, the socket is dead no matter
-   what `.info/connected` says, so the socket is rebuilt before any page is told to re-ask. */
+/* Probe the actual Realtime Database HTTP endpoint, not get(). Firebase get() may fall
+   back to the SDK's local cache when it cannot obtain a server value, falsely reporting that a
+   suspended tab's dead connection is healthy. The REST shallow read returns only keys and
+   bypasses both the SDK cache and browser HTTP caching. */
 export function checkConnection() {
   if (probing) return probing;
   probing = (async () => {
     try {
-      await withTimeout(
-        get(query(ref(db, "posts"), limitToLast(1))),
+      const response = await withTimeout(
+        fetch(`${firebaseConfig.databaseURL}/posts.json?shallow=true`, {
+          method: "GET",
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+        }),
         PROBE_TIMEOUT_MS,
         "probe timeout",
       );
-      noteConnectivity(true);
+      if (!response.ok) throw new Error(`database probe returned HTTP ${response.status}`);
       return true;
     } catch (e) {
       report("core: the database did not answer when the tab came back", e);
-      noteConnectivity(false); // the SDK's own "connected" was wrong: correct it
-      /* WAIT for the rebuild. This used to fire reconnectDatabase() and return at once, so the
-         very next probe ran while the socket was still offline (goOnline is 250 ms away) - it
-         could only fail, and its failure started a SECOND rebuild. Awaiting makes the order
-         deterministic: probe -> rebuild -> (the caller decides what to probe next). */
+      noteConnectivity(false); // the socket may still look healthy to the SDK
+      /* Wait for a real .info/connected=true transition before page listeners refetch. */
       await reconnectDatabase();
       return false;
     } finally {
