@@ -627,7 +627,7 @@ function noteVisibility() {
     if (document.visibilityState === "hidden") {
       markHidden();
     } else if (document.visibilityState === "visible") {
-      maybeResume("visible");
+      return maybeResume("visible");
     }
   } catch (e) {
     report("core: could not read the tab visibility", e);
@@ -665,7 +665,7 @@ function noteRestore(why) {
   /* the absence is unknown: this is either a bfcache restore or a wake from the freezer */
   if (!hiddenAt) hiddenAt = nowMs();
   pendingRestore = true;
-  maybeResume(why);
+  return maybeResume(why);
 }
 
 try {
