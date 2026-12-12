@@ -129,7 +129,7 @@ async function loadCore({ onLine = true, probe = "answer", slowMs = 50 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "gnlife-"));
   const envKey = "__life" + Math.random().toString(36).slice(2);
   processStart.envKeys.push(envKey);
-  globalThis[envKey] = { probes: [], stacks: [], offline: [], online: [], probe, slowMs };
+  globalThis[envKey] = { probes: [], offline: [], online: [], probe, slowMs };
 
   const nodes = { netStatus: fakeElement("netStatus") };
   const docListeners = {};
@@ -221,7 +221,6 @@ async function loadCore({ onLine = true, probe = "answer", slowMs = 50 } = {}) {
   set("URLSearchParams", URLSearchParams);
   set("fetch", async () => {
     globalThis[envKey].probes.push("posts");
-    globalThis[envKey].stacks.push(new Error("fetch call").stack);
     if (globalThis[envKey].probe === "hang") return new Promise(() => {});
     if (globalThis[envKey].probe === "reject") throw new Error("dead socket");
     return new Promise((resolve) =>
@@ -535,7 +534,7 @@ test("the network coming back right after an offline return is not debounced awa
     await ctx.win("online");
     await sleep(400);
     assert.equal(ctx.env.online.length, 1, "one online event must perform one socket rebuild");
-    assert.equal(ctx.posts(), 1, JSON.stringify(ctx.env));
+    assert.equal(ctx.posts(), 1, "the network returning is a new reason to probe, not a repeat");
   } finally {
     ctx.restore();
     unmute();
