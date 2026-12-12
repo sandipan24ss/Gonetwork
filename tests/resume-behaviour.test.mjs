@@ -77,6 +77,9 @@ async function loadCore({ onLine = true, socketAnswers = true, ids = ["netStatus
     export const getAuth = () => globalThis.__fakeAuth;
     export const setPersistence = () => Promise.resolve();
     export const browserLocalPersistence = "local";
+    export const browserSessionPersistence = "session";
+    export const inMemoryPersistence = "memory";
+    export const initializeAuth = () => globalThis.__fakeAuth;
     export const onAuthStateChanged = () => {};
     export const createUserWithEmailAndPassword = async () => {};
     export const signInWithEmailAndPassword = async () => {};
@@ -127,7 +130,7 @@ async function loadCore({ onLine = true, socketAnswers = true, ids = ["netStatus
   const saved = {};
   const g = (name, value) => {
     saved[name] = globalThis[name];
-    globalThis[name] = value;
+    Object.defineProperty(globalThis, name, { value, writable: true, configurable: true, enumerable: true });
   };
   g("window", { addEventListener() {}, GNSession: undefined });
   g("document", dom.document);
@@ -153,11 +156,17 @@ async function loadCore({ onLine = true, socketAnswers = true, ids = ["netStatus
        Every global it touches must therefore stay defined for the whole file, or a late timer
        throws on `undefined.GNSession` and node reports "asynchronous activity after the test
        ended". Only the per-test values (document, navigator) are swapped back. */
+    /* `document` and `navigator` are the per-test values: put them back after each test. The rest
+       stay defined for the whole file on purpose (see the note above), and the exit hook at the
+       bottom of this file removes them before the process ends. */
     restore: () => {
       for (const k of Object.keys(saved)) {
         if (k === "window" || k === "location" || k === "localStorage" || k === "URLSearchParams")
           continue;
-        globalThis[k] = saved[k];
+        const descriptor = Object.getOwnPropertyDescriptor(globalThis, k);
+        if (saved[k] === undefined && descriptor && descriptor.value === undefined)
+          delete globalThis[k];
+        else Object.defineProperty(globalThis, k, { value: saved[k], writable: true, configurable: true, enumerable: true });
       }
     },
   };
@@ -338,4 +347,25 @@ test("an online resume with a live socket probes and clears its own line", async
   } finally {
     ctx.restore();
   }
+});
+
+/* ---------- put the test environment back ----------
+   loadCore() records the original descriptor of every global it replaces and restore() only
+   reinstates `document`/`navigator`; `window`, `location`, `localStorage`, `URLSearchParams` and the
+   `__fakeAuth` / `__probes` / `__socketAnswers` / `__offlineCalls` / `__onlineCalls` stubs are kept
+   defined for the whole file so core.js's 9 s auth-deadline timer cannot throw after a test ends.
+   That is safe inside this file, but it must not survive the process: `node --test` may run another
+   test file in the same process, and it would then see a fake `window` and a stub `location`. */
+const fileStart = {};
+for (const name of ["window", "location", "localStorage", "URLSearchParams"]) {
+  fileStart[name] = Object.getOwnPropertyDescriptor(globalThis, name);
+}
+const stubKeys = ["__fakeAuth", "__probes", "__socketAnswers", "__offlineCalls", "__onlineCalls"];
+
+process.on("exit", () => {
+  for (const [name, descriptor] of Object.entries(fileStart)) {
+    if (descriptor === undefined) delete globalThis[name];
+    else Object.defineProperty(globalThis, name, descriptor);
+  }
+  for (const key of stubKeys) delete globalThis[key];
 });

@@ -28,13 +28,20 @@ const corePath = join(root, "assets", "core.js");
 const utilsUrl = pathToFileURL(join(root, "assets", "utils.js")).href;
 
 /* A controllable wall clock: core.js deliberately reads Date.now(), so "the phone slept for ten
-   minutes" is a clock jump. Every module loaded in this file shares it. */
+   minutes" is a clock jump. Every module loaded in this file shares it.
+
+   This is the test process's real `Date.now` property, so it is replaced with the SAME descriptor it
+   had (writable/configurable/enumerable preserved) and put back verbatim when the file is done -
+   otherwise a `Date.now` that is 1.5 s ahead would leak into anything sharing the process. */
 const realNow = Date.now;
+/* captured BEFORE the override, and restored from this descriptor - taking the original value
+   afterwards would capture the fake clock and "restore" the fake. */
+const nowOwnDescriptor = Object.getOwnPropertyDescriptor(Date, "now");
 let offset = 0;
 const advance = (ms) => {
   offset += ms;
 };
-Date.now = () => realNow() + offset;
+/** @type {any} */ (Date).now = () => realNow() + offset;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -79,12 +86,48 @@ const unmute = () => {
   console.error = quiet.error;
 };
 
+/* ---------- the one hook that puts the test environment back ----------
+   Every `loadCore()` call replaces real globals, and `restore()` only puts back `document` and
+   `navigator`: `window`, `location`, `localStorage`, `URLSearchParams` and `Date.now` deliberately
+   stay defined for the whole file so core.js's 9 s auth-deadline timer cannot throw after a test
+   ends. That is fine inside this file - nothing else runs in the process - but it MUST be undone
+   before the process exits, or a later test file in the same run inherits a fake `window`, an
+   accelerated clock and a stub `location`. `node --test` may share a process between files. */
+const processStart = {
+  descriptors: {},
+  envKeys: [],
+};
+for (const name of [
+  "window",
+  "document",
+  "navigator",
+  "location",
+  "localStorage",
+  "URLSearchParams",
+]) {
+  processStart.descriptors[name] = Object.getOwnPropertyDescriptor(globalThis, name);
+}
+
+process.on("exit", () => {
+  /* the wall clock first: it is the one that makes failures look like flakiness elsewhere */
+  if (nowOwnDescriptor) Object.defineProperty(Date, "now", nowOwnDescriptor);
+  else Date.now = realNow;
+  /* every descriptor exactly as it was found: a property that did not exist is deleted again, one
+     that did exist gets its original value/get/set/enumerable/writable back */
+  for (const [name, descriptor] of Object.entries(processStart.descriptors)) {
+    if (descriptor === undefined) delete globalThis[name];
+    else Object.defineProperty(globalThis, name, descriptor);
+  }
+  for (const key of processStart.envKeys) delete globalThis[key];
+});
+
 /* Load core.js. `probe` decides what the posts probe does:
      "answer" | "slow" (answers after slowMs) | "hang" (never settles) | "reject"
    `onLine` is navigator.onLine. */
 async function loadCore({ onLine = true, probe = "answer", slowMs = 50 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "gnlife-"));
   const envKey = "__life" + Math.random().toString(36).slice(2);
+  processStart.envKeys.push(envKey);
   globalThis[envKey] = { probes: [], offline: [], online: [], probe, slowMs };
 
   const nodes = { netStatus: fakeElement("netStatus") };
@@ -113,6 +156,9 @@ async function loadCore({ onLine = true, probe = "answer", slowMs = 50 } = {}) {
     `export const getAuth=()=>globalThis.__fakeAuth;
      export const setPersistence=()=>Promise.resolve();
      export const browserLocalPersistence="local";
+     export const browserSessionPersistence="session";
+     export const inMemoryPersistence="memory";
+     export const initializeAuth=()=>globalThis.__fakeAuth;
      export const onAuthStateChanged=()=>{};
      export const createUserWithEmailAndPassword=async()=>{};
      export const signInWithEmailAndPassword=async()=>{};
@@ -151,11 +197,13 @@ async function loadCore({ onLine = true, probe = "answer", slowMs = 50 } = {}) {
   const file = join(dir, "core.mjs");
   writeFileSync(file, body);
 
+  if (!processStart.envKeys.includes("__fakeAuth")) processStart.envKeys.push("__fakeAuth");
   globalThis.__fakeAuth = { currentUser: null };
   const saved = {};
   const set = (k, v) => {
     saved[k] = globalThis[k];
-    globalThis[k] = v;
+    /* defineProperty, not assignment: on newer Node `navigator` is a getter-only property */
+    Object.defineProperty(globalThis, k, { value: v, writable: true, configurable: true, enumerable: true });
   };
   set("window", window);
   set("document", document);
@@ -198,7 +246,7 @@ async function loadCore({ onLine = true, probe = "answer", slowMs = 50 } = {}) {
        9 s auth deadline at import, and a late timer that finds `window` undefined throws. */
     restore() {
       globalThis.document = saved.document;
-      globalThis.navigator = saved.navigator;
+      Object.defineProperty(globalThis, "navigator", { value: saved.navigator, writable: true, configurable: true, enumerable: true });
     },
   };
 }

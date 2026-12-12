@@ -278,6 +278,17 @@ test("the login persistence is explicit, so the session survives on every browse
   );
 });
 
+test("the login is never stored in IndexedDB, which can hang and freeze the page on 'Checking'", () => {
+  const core = readFileSync(join(root, "assets", "core.js"), "utf8");
+  assert.match(core, /initializeAuth\(app, \{/, "auth must be created with an explicit store");
+  assert.doesNotMatch(
+    core.replace(/\/\*[\s\S]*?\*\//g, ""),
+    /indexedDBLocalPersistence/,
+    "IndexedDB must not be in the persistence list",
+  );
+  assert.match(core, /AbortController/, "backend calls need a deadline");
+});
+
 test("clearing saved files never wipes the keys Firebase needs", () => {
   const offline = readFileSync(join(root, "assets", "offline.js"), "utf8");
   const code = offline.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
