@@ -104,6 +104,7 @@ for (const name of [
   "location",
   "localStorage",
   "URLSearchParams",
+  "fetch",
 ]) {
   processStart.descriptors[name] = Object.getOwnPropertyDescriptor(globalThis, name);
 }
@@ -121,7 +122,7 @@ process.on("exit", () => {
   for (const key of processStart.envKeys) delete globalThis[key];
 });
 
-/* Load core.js. `probe` decides what the posts probe does:
+/* Load core.js. `probe` decides what the uncached HTTP posts probe does:
      "answer" | "slow" (answers after slowMs) | "hang" (never settles) | "reject"
    `onLine` is navigator.onLine. */
 async function loadCore({ onLine = true, probe = "answer", slowMs = 50 } = {}) {
@@ -167,20 +168,27 @@ async function loadCore({ onLine = true, probe = "answer", slowMs = 50 } = {}) {
   writeFileSync(
     join(dir, "db.mjs"),
     `const E=globalThis[${JSON.stringify(envKey)}];
+     let connected=true;
+     const listeners=new Set();
      export const getDatabase=()=>({});
      export const ref=(db,path)=>({path});
-     export const query=(node,...mods)=>({...node,mods});
-     export const limitToLast=(n)=>({t:"limitToLast",n});
-     export const onValue=()=>()=>{};
-     export const get=(node)=>{
-       E.probes.push(node.path);
-       if (node.path!=="posts") return Promise.resolve({val:()=>false});
-       if (E.probe==="hang") return new Promise(()=>{});
-       if (E.probe==="reject") return Promise.reject(new Error("dead socket"));
-       return new Promise((r)=>setTimeout(()=>r({val:()=>null}), E.probe==="slow"?E.slowMs:0));
+     export const onValue=(node,callback)=>{
+       if(node.path===".info/connected"){
+         listeners.add(callback);
+         callback({val:()=>connected});
+       }
+       return ()=>listeners.delete(callback);
      };
-     export const goOffline=()=>E.offline.push(Date.now());
-     export const goOnline=()=>E.online.push(Date.now());`,
+     export const goOffline=()=>{
+       connected=false;
+       E.offline.push(Date.now());
+       for(const callback of listeners) callback({val:()=>false});
+     };
+     export const goOnline=()=>{
+       connected=true;
+       E.online.push(Date.now());
+       for(const callback of listeners) callback({val:()=>true});
+     };`,
   );
   writeFileSync(join(dir, "utils.mjs"), `export * from ${JSON.stringify(utilsUrl)};`);
 
@@ -211,6 +219,14 @@ async function loadCore({ onLine = true, probe = "answer", slowMs = 50 } = {}) {
   set("location", { hostname: "gonetwork.example", search: "", reload() {} });
   set("localStorage", { getItem: () => null, setItem() {} });
   set("URLSearchParams", URLSearchParams);
+  set("fetch", async () => {
+    E.probes.push("posts");
+    if (E.probe === "hang") return new Promise(() => {});
+    if (E.probe === "reject") throw new Error("dead socket");
+    return new Promise((resolve) =>
+      setTimeout(() => resolve({ ok: true, status: 200 }), E.probe === "slow" ? E.slowMs : 0),
+    );
+  });
 
   const mod = await import(pathToFileURL(file).href + "?" + Math.random());
   await sleep(20); // let the module's own start-up probe settle
