@@ -54,7 +54,7 @@ button {
   width: 42px;
   height: 42px;
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--teal), var(--teal));
+  background: linear-gradient(135deg, #19aabb, #07829e);
   color: var(--surface);
   display: grid;
   place-items: center;
@@ -69,8 +69,8 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: var(--soft);
-  border: 1px solid var(--soft);
+  background: var(--tint);
+  border: 1px solid var(--tint-line);
   color: var(--muted);
   padding: var(--space-3) 14px;
   border-radius: var(--radius-full);
@@ -167,7 +167,7 @@ button {
 }
 .category-btn {
   flex-shrink: 0;
-  border: 1px solid var(--soft);
+  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--muted);
   padding: var(--space-3) 21px;
@@ -194,8 +194,8 @@ button {
 .post-card {
   width: 100%;
   background: var(--surface);
-  border: 1px solid var(--soft);
-  border-radius: var(--radius-full);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
   padding: 23px;
   box-shadow: 0 5px 18px rgba(31, 76, 75, 0.055);
 }
@@ -282,8 +282,8 @@ button {
 }
 .info-box {
   min-width: 0;
-  background: var(--soft);
-  border: 1px solid var(--soft);
+  background: var(--tint);
+  border: 1px solid var(--tint-line);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
 }
@@ -308,8 +308,8 @@ button {
 
 /* DETAILS */
 .details-box {
-  background: var(--soft);
-  border: 1px solid var(--soft);
+  background: var(--tint);
+  border: 1px solid var(--tint-line);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   margin-top: 13px;
@@ -364,7 +364,7 @@ button {
   color: var(--teal);
 }
 .interest-btn {
-  background: linear-gradient(135deg, var(--teal), var(--teal));
+  background: linear-gradient(135deg, #0a7f95, #066f87);
   color: var(--surface);
 }
 .interest-btn.selected {
@@ -557,7 +557,7 @@ button {
   display: grid;
   place-items: center;
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, var(--teal), var(--teal));
+  background: linear-gradient(135deg, #0b8aa0, #066f87);
   color: var(--surface);
   font-size: var(--text-xl);
   line-height: var(--leading-tight);
@@ -759,7 +759,7 @@ button:disabled {
   }
   .post-card {
     padding: var(--space-5) 15px;
-    border-radius: var(--radius-full);
+    border-radius: var(--radius-lg);
   }
   .product-name {
     font-size: var(--text-lg);

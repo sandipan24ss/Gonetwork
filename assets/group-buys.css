@@ -55,7 +55,7 @@ button {
   width: 42px;
   height: 42px;
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--teal), var(--teal));
+  background: linear-gradient(135deg, #19aabb, #07829e);
   color: var(--surface);
   display: grid;
   place-items: center;
@@ -100,7 +100,7 @@ button {
   white-space: nowrap;
 }
 .btn-main {
-  background: linear-gradient(135deg, var(--teal), var(--teal));
+  background: linear-gradient(135deg, #0a7f95, #066f87);
   color: var(--surface);
 }
 .btn-soft {
@@ -175,7 +175,7 @@ button {
 .card {
   background: var(--surface);
   border: 1px solid var(--soft);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-lg);
   padding: 23px;
   box-shadow: 0 5px 18px rgba(31, 76, 75, 0.055);
 }
@@ -232,8 +232,8 @@ button {
   margin: var(--space-4) 0;
 }
 .box {
-  background: var(--soft);
-  border: 1px solid var(--soft);
+  background: var(--tint);
+  border: 1px solid var(--tint-line);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
 }
@@ -262,7 +262,7 @@ button {
 .bar i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--teal), var(--green));
+  background: linear-gradient(90deg, #19aabb, #1a7459);
   border-radius: var(--radius-sm);
 }
 .progress p {
@@ -272,8 +272,8 @@ button {
   margin-top: 8px;
 }
 .details {
-  background: var(--soft);
-  border: 1px solid var(--soft);
+  background: var(--tint);
+  border: 1px solid var(--tint-line);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   margin-top: 12px;
@@ -349,7 +349,7 @@ button {
   display: grid;
   place-items: center;
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, var(--teal), var(--teal));
+  background: linear-gradient(135deg, #0b8aa0, #066f87);
   color: var(--surface);
   font-size: var(--text-xl);
   line-height: var(--leading-tight);
@@ -566,7 +566,7 @@ button:disabled {
 }
 .bubble.me {
   align-self: flex-end;
-  background: linear-gradient(135deg, var(--teal), var(--teal));
+  background: linear-gradient(135deg, #0a7f95, #066f87);
   color: var(--surface);
   border-bottom-right-radius: 5px;
 }

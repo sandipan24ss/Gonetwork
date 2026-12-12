@@ -30,6 +30,8 @@
   --surface: #ffffff;
   --page: #f0f9f8;
   --soft: #f7fafb; /* tinted panels */
+  --tint: #eff9f8; /* the pale teal wash used by chips and stat blocks */
+  --tint-line: #e4f1f0; /* the matching hairline for --tint */
 
   /* ---------- state ---------- */
   --green: #1a7459;

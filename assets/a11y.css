@@ -135,7 +135,7 @@ a.nav-btn {
 .skel-card {
   background: var(--surface);
   border: 1px solid var(--soft);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-lg);
   padding: 23px;
 }
 .skel-stack {

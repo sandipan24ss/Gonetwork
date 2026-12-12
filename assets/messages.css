@@ -4,7 +4,7 @@
   --line: var(--line);
   --soft: var(--soft);
   --teal: var(--teal);
-  --grad: linear-gradient(135deg, var(--teal), var(--teal));
+  --grad: linear-gradient(135deg, #0b8aa0, #066f87);
 }
 * {
   box-sizing: border-box;
@@ -533,7 +533,7 @@ body.in-chat .bottom-nav {
   display: grid;
   place-items: center;
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, var(--teal), var(--teal));
+  background: linear-gradient(135deg, #0b8aa0, #066f87);
   color: var(--surface);
   font-size: var(--text-xl);
   line-height: var(--leading-tight);
@@ -641,7 +641,7 @@ body.in-chat .bottom-nav {
 .msg-discard {
   min-height: 32px;
   padding: var(--space-1) 12px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   border: 1px solid var(--teal-wash);
   background: var(--surface);
   color: var(--teal);
