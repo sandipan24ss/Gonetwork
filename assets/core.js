@@ -293,23 +293,19 @@ export function reconnectNow() {
 }
 
 /* ---------- coming back from a background tab ----------
-   THE BUG THIS EXISTS FOR: a phone sleeps, a laptop lid closes, Chrome freezes a background tab.
-   The Realtime Database socket dies while nobody is listening, and `.info/connected` can stay
-   "true" (the SDK believes the socket is fine until it tries to use it). Nothing above fires, so
-   the page keeps showing whatever it had - stale forever - and the user only sees it after
-   scrolling or tapping. The first load is always fine; it is the RETURN that is broken.
+   THE BUG THIS EXISTS FOR: a phone sleeps or Chrome freezes a background tab. The Realtime Database
+   WebSocket can stop delivering events while the SDK still temporarily reports its last state.
+   A normal Firebase get() is not a reliable health check here because the SDK may satisfy it from
+   its local cache when it cannot obtain a fresh server value.
 
-   So: when the tab becomes visible again (or the page is restored from the back/forward cache, or
-   the browser comes back online) we PROBE the socket with a real round trip, and only then tell the
-   pages. `.info/connected` is the SDK's opinion; an answered read is a fact.
+   On a meaningful resume, use an uncached HTTP REST read against the public posts node to prove the
+   database server answers. If it does not, explicitly rebuild the WebSocket and wait for the live
+   .info/connected signal before notifying page modules to refetch. This avoids both false-positive
+   cache probes and refetches racing the WebSocket handshake.
 
-   The probe reads REAL DATA, not a `.info/...` path. `.info` is answered by the SDK from its own
-   cache/estimate in some situations, so it can resolve on a socket that is already dead - which
-   would make the probe a second opinion instead of a test. `posts` is world-readable in the rules,
-   so `query(ref(db, "posts"), limitToLast(1))` is one cheap round trip that can only answer if the
-   server is really there. It uses the database's DEFAULT key ordering (no orderByChild), so it does
-   not need - and does not use - the `.indexOn: created` index the feed relies on. An empty database
-   still answers with null, which is a success: an answer is exactly what is being tested for. */
+   The shallow REST response contains keys only; posts is public-readable in the database rules.
+   No post content is downloaded by this health check.
+*/
 
 const PROBE_TIMEOUT_MS = 4000; // one round trip, then assume the socket is dead
 /* goOffline -> goOnline must not be the same tick: the SDK needs a moment to tear the socket down,
