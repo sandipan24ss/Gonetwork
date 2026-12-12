@@ -404,20 +404,22 @@ test("a second return during an in-flight recovery shares it instead of overlapp
   try {
     await ctx.hide();
     advance(20_000);
-    await ctx.show(); // starts a recovery
+    const firstRun = ctx.show(); // start recovery without waiting for the deliberately hanging probe
     await sleep(60);
     const during = ctx.banner().textContent;
     assert.equal(during, "Reconnecting…", "the page is told recovery is under way");
     advance(3000);
     await ctx.hide();
-    await ctx.show(); // 3 s later: past the 2 s debounce, so it would start a SECOND run
+    const secondRun = ctx.show(); // 3 s later: past the 2 s debounce, so it must share the first run
     await sleep(60);
-    assert.equal(ctx.posts(), 1, "one probe: the second return must share the running recovery");
+    assert.equal(ctx.posts(), 1, "one in-flight probe: the second return must share the running recovery");
     assert.equal(
       ctx.banner().textContent,
       during,
       "and it must not wipe the line the running recovery put up",
     );
+    await firstRun;
+    await secondRun;
   } finally {
     ctx.restore();
     unmute();
