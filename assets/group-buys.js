@@ -219,7 +219,10 @@ onConnectionRestored(retryListIfHung);
    is re-asked whenever core.js says the data is out of date (unhealthy socket, or hidden > 1 min).
    The rows already on screen stay until the fresh snapshot arrives. */
 onTabResumed((plan) => {
-  if (plan && plan.refetch) startNewestListener(true);
+  /* never loaded (or loaded with an error and nothing to show): any return is a reason to try
+     again, however short the absence was - waiting for a 60 s absence left a stuck page stuck */
+  if (!loaded || (loadError && !groups.length)) startNewestListener();
+  else if (plan && plan.refetch) startNewestListener(true);
   // the "which groups am I in?" index is a one-shot read and goes stale the same way
   loadMembership();
 });
@@ -309,7 +312,7 @@ function setJoined(id, value) {
 watchAuth((current) => {
   user = current;
   authReady = true;
-  if (!current && GNSession.status.auth === "failed") {
+  if (!current && window.GNSession && GNSession.status.auth === "failed") {
     /* "Loading your groups…" would never end: say what actually happened */
     authReady = true;
     membershipReady = true;

@@ -260,10 +260,32 @@
     );
   }
 
+  function autoHeal() {
+    try {
+      if (navigator.onLine === false) return false; // no network: a reload cannot help
+      var key = "gn:autoheal";
+      var last = Number(sessionStorage.getItem(key) || 0);
+      if (last && Date.now() - last < 5 * 60 * 1000) return false; // already tried recently
+      sessionStorage.setItem(key, String(Date.now()));
+      window.dispatchEvent(new Event("gn:hard-reload"));
+      setTimeout(function () {
+        location.reload(); // only reached if nothing handled the event
+      }, 1500);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   /* Last resort for a page that never got as far as running its own module: show it anyway. */
   var watchdog = setTimeout(function () {
     if (document.documentElement.getAttribute("data-boot") === "ready") return;
     if (document.documentElement.getAttribute("data-boot-detail")) return; // already explained
+    /* The thing that used to fix this was the user clearing the browser's data. Do the safe half of
+       that for them, ONCE: drop this site's saved copies and reload. A flag in sessionStorage stops
+       it ever looping, and a page that really cannot load (blocked CDN, no network) still ends on
+       the visible card below after that one retry. */
+    if (autoHeal()) return;
     updateHeader();
     markDeadControls();
     showError(

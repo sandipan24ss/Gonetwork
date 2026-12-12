@@ -10,7 +10,14 @@ import {
   limitToFirst,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import { db, api, report, watchAuth, onConnectionRestored, onTabResumed } from "./core.js";
-import { esc, timeAgo, createToast, confirmDialog, applicationStatusText } from "./utils.js";
+import {
+  esc,
+  timeAgo,
+  createToast,
+  confirmDialog,
+  applicationStatusText,
+  withTimeout,
+} from "./utils.js";
 import { createImagePicker, uploadImage } from "./upload.js";
 
 const toast = createToast();
@@ -43,6 +50,8 @@ let listings = [];
 let editingId = null;
 let proofUrl = "";
 let saving = false;
+let dealerKnown = false; // true once the server has answered about THIS user at least once
+let statusSeq = 0; // only the newest loadStatus() may draw: a slow old answer must not overwrite it
 
 const picker = createImagePicker({
   inputId: "listingImages",
@@ -60,13 +69,19 @@ onConnectionRestored(() => {
   if (user) loadStatus();
 });
 
-/* The tab came back: the application status and the listings were read once and are stale. */
-onTabResumed(() => {
-  if (user) loadStatus();
+/* The tab came back: the application status and the listings were read once and are stale. A
+   page that never got an answer (dealerKnown is false) asks again on every return. */
+onTabResumed((plan) => {
+  if (!user || saving) return;
+  if (!dealerKnown || (plan && (plan.refetch || !plan.healthy))) loadStatus();
 });
 
 /* ---------- who is here ---------- */
 watchAuth(async (current) => {
+  if (!current || !user || current.uid !== user.uid) {
+    dealerKnown = false;
+    dealer = { status: "none", verified: false, applied: false, note: "" };
+  }
   user = current;
   el.checking.style.display = "none";
   el.checking.setAttribute("aria-busy", "false");
@@ -106,13 +121,27 @@ function prefill() {
 
 /* ---------- status tracker ---------- */
 async function loadStatus() {
+  const mine = ++statusSeq;
+  let fresh = null;
   try {
-    dealer = await api("/dealer/me", {});
+    fresh = await api("/dealer/me", {});
   } catch (e) {
     report("dealer: could not read the application status", e);
-    dealer = { status: "none", verified: false, applied: false };
+    if (mine !== statusSeq) return;
     toast(e.message || "Could not read your dealer status.", "error");
   }
+  if (mine !== statusSeq) return; // a newer request is already running
+  if (!fresh) {
+    /* A FAILED read is not "no application". It used to be turned into status "none", which put
+       the Apply form in front of a dealer who was already approved or pending - after a tab sleep
+       the page showed the wrong state and invited a second application. Keep what was known; if
+       nothing was ever known, say so and offer a retry instead of guessing. */
+    if (dealerKnown) return;
+    renderStatusUnknown();
+    return;
+  }
+  dealer = fresh;
+  dealerKnown = true;
   renderStatus();
   /* only a verified dealer may publish, so only a verified dealer sees the listing form */
   if (dealer.status === "approved" && dealer.verified) {
@@ -121,6 +150,21 @@ async function loadStatus() {
   } else {
     el.listingCard.style.display = "none";
   }
+}
+
+function renderStatusUnknown() {
+  el.statusText.textContent = "We couldn't check your application";
+  el.statusDot.className = "tracker-dot none";
+  el.statusNote.textContent = "The server did not answer. Nothing has been lost; try again.";
+  el.applyForm.style.display = "none";
+  el.listingCard.style.display = "none";
+  el.statusActions.innerHTML = "";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "dealer-cta ghost";
+  button.textContent = "Try again";
+  button.addEventListener("click", () => loadStatus());
+  el.statusActions.append(button);
 }
 
 function renderStatus() {
@@ -273,8 +317,10 @@ async function loadListings() {
   try {
     /* Only this dealer's listings, newest first, capped: the browser never downloads the table.
        The database rules keep the read scoped the same way the feed does. */
-    const snap = await get(
-      query(ref(db, "posts"), orderByChild("uid"), equalTo(user.uid), limitToFirst(50)),
+    const snap = await withTimeout(
+      get(query(ref(db, "posts"), orderByChild("uid"), equalTo(user.uid), limitToFirst(50))),
+      LISTINGS_TIMEOUT_MS,
+      "The database did not answer.",
     );
     const mine = snap.val() || {};
     listings = Object.entries(mine)
@@ -285,7 +331,7 @@ async function loadListings() {
   } catch (e) {
     report("dealer: could not read your listings", e);
     el.myListings.innerHTML =
-      '<p class="feed-note">Your listings could not be loaded. Please refresh.</p>';
+      '<p class="feed-note">Your listings could not be loaded. Check your connection, then come back to this tab or refresh.</p>';
   }
   listingsAnswered = true;
   clearTimeout(listingsTimer);
@@ -424,6 +470,7 @@ el.listingForm?.addEventListener("submit", async (event) => {
   }
   saving = false;
   el.publishBtn.disabled = false;
+  el.publishBtn.textContent = editingId ? "Save changes" : "Publish listing";
 });
 
 function setError(node, text) {

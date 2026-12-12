@@ -7,8 +7,11 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
+  initializeAuth,
   setPersistence,
   browserLocalPersistence,
+  browserSessionPersistence,
+  inMemoryPersistence,
   onAuthStateChanged,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -52,7 +55,26 @@ const simulate = { failSend: isLocal && params.get("failSend") === "1" };
    is loaded again after a bfcache restore). initializeApp() would then throw
    "app/duplicate-app"; getApps() hands back the instance that already exists instead. */
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+/* WHY NOT PLAIN getAuth(): getAuth() starts with IndexedDB as the login store. IndexedDB is the one
+   browser storage that can HANG instead of failing - after a tab has been asleep, when a second tab
+   holds a lock on the database, in Safari/iOS private or low-storage states, and with a profile
+   that has a damaged database. A hung IndexedDB means onAuthStateChanged() never answers, so the
+   page sits on "Checking your login" and every listener behind it waits too. Clearing the site's
+   data deletes that database, which is exactly why "clear history" fixed it (sometimes: only until
+   it hung again), and why a private window - which starts with an empty one - always worked.
+   The login is therefore kept in localStorage (synchronous, cannot hang), with session storage and
+   memory as fallbacks. initializeAuth() throws if auth was already created on this page (a module
+   evaluated twice), so that case falls back to the existing instance. */
+function createAuth() {
+  try {
+    return initializeAuth(app, {
+      persistence: [browserLocalPersistence, browserSessionPersistence, inMemoryPersistence],
+    });
+  } catch {
+    return getAuth(app);
+  }
+}
+export const auth = createAuth();
 /* Stay signed in until the person signs out - on every browser, including the ones that pick a
    weaker default. This is explicit on purpose: it is the product rule, not an accident of
    whatever the SDK happens to choose for that device. Nothing here ever expires a session. */
@@ -641,6 +663,11 @@ try {
    If the first answer does not come within AUTH_TIMEOUT_MS the page is told, once, that it failed;
    the listener itself is left in place, so a slow network still recovers on its own. */
 const AUTH_TIMEOUT_MS = 9000;
+/* Every request to the backend has a deadline. fetch() has none of its own: a connection that died
+   while the tab slept, or a cold serverless start on a bad network, left the page waiting for an
+   answer that never came - the spinner, the disabled button, the "Checking…" line, for ever. */
+const API_TIMEOUT_MS = 25000;
+const TOKEN_TIMEOUT_MS = 10000;
 /* The SDK is an ES module that has to be evaluated before anything here runs. A browser that
    cannot evaluate it (blocked CDN, very old browser, a broken cached copy) never reaches this
    line, which is why session.js arms its own watchdog first. */
@@ -702,7 +729,11 @@ function currentToken() {
   const current = auth.currentUser;
   if (!current) return Promise.reject(new Error("Please log in first."));
   if (!tokenPromise)
-    tokenPromise = current.getIdToken().finally(() => {
+    tokenPromise = withTimeout(
+      current.getIdToken(),
+      TOKEN_TIMEOUT_MS,
+      "Could not confirm your login. Check your connection and try again.",
+    ).finally(() => {
       tokenPromise = null;
     });
   return tokenPromise;
@@ -719,6 +750,10 @@ export async function api(path, body, options = {}) {
   const raw = options.rawBody;
   const url = API_BASE.replace(/\/+$/, "") + "/api" + path;
   let res;
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const abortTimer = controller
+    ? setTimeout(() => controller.abort(), options.timeoutMs || (raw ? 60000 : API_TIMEOUT_MS))
+    : null;
   try {
     res = await fetch(url, {
       method: "POST",
@@ -727,11 +762,18 @@ export async function api(path, body, options = {}) {
         Authorization: "Bearer " + token,
       },
       body: raw ? raw : JSON.stringify(body || {}),
+      signal: controller ? controller.signal : undefined,
     });
-  } catch {
+  } catch (e) {
+    clearTimeout(abortTimer);
+    if (e && e.name === "AbortError")
+      throw new Error("The server took too long to answer. Please try again.");
     throw new Error("Can't reach the server. Check your internet and try again.");
   }
+  /* the timer stays armed while the body is read: a response that stalls half-way is as dead as
+     one that never started */
   const data = await res.json().catch(() => ({}));
+  clearTimeout(abortTimer);
   if (!res.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
   return data;
 }
