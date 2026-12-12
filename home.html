@@ -197,8 +197,10 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script type="module" src="assets/home.js"></script>
+<!-- session.js FIRST: scripts run in document order, so a page module that waits on a slow
+     download (the Firebase SDK) must never sit in front of the watchdog that reports it. -->
 <script src="assets/session.js" defer></script>
+<script type="module" src="assets/home.js"></script>
 <script src="assets/a11y.js" defer></script>
   <script src="assets/offline.js" defer></script>
 </body>
