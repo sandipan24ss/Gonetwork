@@ -20,7 +20,7 @@ import {
   report,
   watchAuth,
   connectionState,
-  reconnectDatabase,
+  reconnectNow,
   onConnectionRestored,
   onTabResumed,
 } from "./core.js";
@@ -1180,7 +1180,7 @@ bindActions({
     postsLoading = true;
     postsError = "";
     renderFeed();
-    if (!reconnectDatabase()) location.reload();
+    if (!reconnectNow()) location.reload();
     /* the SDK replays the listen after it resumes; if it does not, ask again shortly */
     setTimeout(() => retryFeedIfHung(0), 1500);
   },

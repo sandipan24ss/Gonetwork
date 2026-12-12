@@ -14,7 +14,7 @@ import {
   report,
   watchAuth,
   connectionState,
-  reconnectDatabase,
+  reconnectNow,
   onTabResumed,
   onConnectionRestored,
 } from "./core.js";
@@ -53,6 +53,7 @@ const INBOX_TIMEOUT_MS = 12000;
 let inboxTimer = null;
 let inboxAnswered = false;
 let stopInbox = null;
+let threadTimer = null;
 let urlHandled = false;
 let loadedMessages = [];
 let messagesReady = false;
@@ -209,14 +210,25 @@ function openChat(chat, pushHistory) {
    re-make it (a socket that died silently may never replay it) WITHOUT reopening the chat: reopening
    would clear the draft in the input, throw away the messages already on screen and jump the scroll
    position. This only swaps the subscription; everything the person can see stays exactly as it is. */
-function subscribeThread(chatId) {
+function subscribeThread(chatId, keep = false) {
   if (stopMessages) {
     stopMessages();
     stopMessages = null;
   }
+  clearTimeout(threadTimer);
+  if (!keep) messagesReady = false; // a first open shows the skeleton; a resume keeps the thread
+  /* A socket that dies silently never calls back: without a deadline this page showed bubble
+     skeletons for ever and the resume path could not tell "loading" from "gave up". The deadline
+     only ever moves the page OUT of "loading" - it never throws anything away. */
+  threadTimer = setTimeout(() => {
+    if (messagesReady) return;
+    messagesReady = true;
+    renderThread();
+  }, INBOX_TIMEOUT_MS);
   stopMessages = onValue(
     query(ref(db, `chats/${chatId}/messages`), orderByChild("created"), limitToLast(200)),
     (snap) => {
+      clearTimeout(threadTimer);
       const list = [];
       snap.forEach((child) => {
         const v = child.val();
@@ -228,6 +240,7 @@ function subscribeThread(chatId) {
       markRead();
     },
     (err) => {
+      clearTimeout(threadTimer);
       console.error(err);
       messagesReady = true;
       renderThread();
@@ -546,18 +559,23 @@ async function handleUrl() {
 
 /* Loads (or reloads) the inbox. A function so a timeout can offer "Try again" without a page
    reload: the database listener is a live subscription, so re-asking is safe and cheap. */
-function loadInbox() {
+/* `keep` = the inbox is already on screen (a resume). The rows stay until the fresh snapshot
+   replaces them; only a first load shows the skeleton. Replacing a readable list with a shimmer on
+   every return is why a resumed tab looked like it had "stopped loading". */
+function loadInbox(keep = false) {
   if (!user) return;
   if (stopInbox) {
     stopInbox();
     stopInbox = null;
   }
+  const keeping = keep === true && Object.keys(chats).length > 0;
   inboxAnswered = false;
-  listEl.innerHTML = skeletonRows();
+  if (!keeping) listEl.innerHTML = skeletonRows();
   /* No deadline meant a silent database left this skeleton up for ever. */
   clearTimeout(inboxTimer);
   inboxTimer = setTimeout(() => {
     if (inboxAnswered) return;
+    if (keeping) return; // something usable is on screen: do not replace it with an error
     const down = connectionState() === "down";
     listEl.innerHTML = down
       ? '<div class="empty"><h3>Couldn\'t load messages</h3><p>The connection to the database dropped. Reconnect to load your chats again — nothing is lost.</p><button type="button" class="btn btn-main" data-action="reconnectData">Reconnect</button></div>'
@@ -684,7 +702,7 @@ listEl.addEventListener("click", (event) => {
   if (reconnect) {
     reconnect.disabled = true;
     reconnect.textContent = "Reconnecting…";
-    if (!reconnectDatabase()) location.reload();
+    if (!reconnectNow()) location.reload();
     setTimeout(loadInbox, 1500);
   }
 });
@@ -700,7 +718,7 @@ onConnectionRestored(() => {
 onTabResumed((plan) => {
   if (!user) return;
   if (!plan || !plan.refetch) return; // a short switch: nothing went stale, touch nothing
-  loadInbox();
+  loadInbox(true); // keep what is on screen until the fresh snapshot arrives
   if (!current) {
     renderInbox();
     return;
@@ -712,7 +730,7 @@ onTabResumed((plan) => {
   const scroll = thread.scrollTop;
   const atBottom =
     thread.scrollHeight - thread.scrollTop - thread.clientHeight < 120 || !thread.dataset.ready;
-  subscribeThread(current.id);
+  subscribeThread(current.id, true); // true = keep loadedMessages and the draft, swap only the listen
   renderThread();
   thread.scrollTop = atBottom ? thread.scrollHeight : scroll;
 });

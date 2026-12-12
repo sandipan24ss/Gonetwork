@@ -78,10 +78,14 @@
     /* The user was being shown stale posts with no hint that nothing had updated for minutes.
        The offline banner already exists on every page, so it is reused rather than duplicated. */
     try {
+      /* The element is shown by its CONTENT (.net-banner:not(:empty)) and hidden by being empty;
+         `hidden` is never written here. That property belongs to the stylesheet, and setting it
+         here fought both offline.js and the resume banner in core.js. This is also a borrowed
+         element: the text is only written when nobody else owns it (see core.js's banner rules). */
       var banner = document.getElementById("netStatus");
-      if (banner && navigator.onLine !== false) {
+      if (banner && navigator.onLine !== false && !banner.textContent) {
         banner.textContent = "Lost the connection to the database. Reconnecting…";
-        banner.hidden = false;
+        banner.setAttribute("data-gn-owner", "session");
       }
     } catch {
       /* ignore */
@@ -103,7 +107,12 @@
     }
     try {
       var banner = document.getElementById("netStatus");
-      if (banner) banner.textContent = "";
+      /* Only blank text this file put there. Blowing it away unconditionally erased "You are
+         offline…" whenever the socket came back before the network did. */
+      if (banner && banner.getAttribute("data-gn-owner") === "session") {
+        banner.textContent = "";
+        banner.removeAttribute("data-gn-owner");
+      }
     } catch {
       /* ignore */
     }

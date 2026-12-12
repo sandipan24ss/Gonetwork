@@ -531,6 +531,10 @@ export const RESUME = {
   hiddenMsBeforeRefetch: 60000, // this stale, the on-screen data is assumed out of date
   hiddenMsBeforeTokenRefresh: 600000, // 10 minutes: long enough for a token to be worth re-reading
   debounceMs: 2000, // the same resume reported twice (visibility + pageshow) runs once
+  /* A back/forward-cache restore or a wake from the freezer has NO known absence, so it is treated
+     as at least this long: long enough to earn the probe and a refetch, short enough not to force a
+     token refresh on a tab that was merely frozen for a moment. */
+  restoreTrustMs: 60000,
 };
 
 /**

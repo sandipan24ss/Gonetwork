@@ -158,7 +158,7 @@ export const connectionState = () => CONNECTIVITY.state;
 /* session.js is a classic script and cannot import this, so the one page-level way to reset the
    socket is published here. It is the same function the "Reconnect to the database" button runs. */
 try {
-  window.GNReconnect = reconnectDatabase;
+  window.GNReconnect = reconnectNow;
   window.GNCheckConnection = checkConnection;
 } catch {
   /* a page without the global still works */
@@ -183,20 +183,45 @@ try {
    The SDK replays every active listen on the new connection, so this is safe to call while a
    page is open, and it does not sign anybody out. */
 export function reconnectDatabase() {
-  try {
-    goOffline(db);
-    setTimeout(() => {
+  /* ONE rebuild at a time, and everybody waits for the same one. Before this, every failed probe
+     started its own goOffline/goOnline pair 250 ms apart, so two of them could interleave and leave
+     the socket in whichever state finished last. A caller that needs a working socket (the probe)
+     awaits this promise, so it can never probe a socket that is still offline. */
+  if (rebuild) return rebuild;
+  rebuild = (async () => {
+    try {
+      goOffline(db);
+      await new Promise((resolve) => setTimeout(resolve, REBUILD_DELAY_MS));
       try {
         goOnline(db);
       } catch (e) {
         report("core: could not resume the database connection", e);
+        return false;
       }
       /* goOffline cancelled every listen, this one included: put the watchdog back, or the next
          silent drop would go unnoticed. listen() answers from the local cache first, so the page
          is not left in "connecting" while the new socket handshakes. */
       watchConnectivity();
       if (CONNECTIVITY.everUp) noteConnectivity(false); // the new socket is not up yet
-    }, 250);
+      return true;
+    } catch (e) {
+      report("core: could not restart the database connection", e);
+      return false;
+    } finally {
+      rebuild = null; // the next caller starts a fresh one
+    }
+  })();
+  /* window.GNReconnect is called by session.js and by the "Reconnect" buttons, synchronously, and
+     those callers only care whether the attempt STARTED. They get a boolean; async callers get the
+     promise. */
+  return rebuild;
+}
+
+/* The button/session.js flavour: "did a rebuild start?", synchronously, for callers that only want
+   to fall back to a reload when it could not. It is the SAME single-flight sequence. */
+export function reconnectNow() {
+  try {
+    reconnectDatabase();
     return true;
   } catch (e) {
     report("core: could not restart the database connection", e);
@@ -224,11 +249,18 @@ export function reconnectDatabase() {
    still answers with null, which is a success: an answer is exactly what is being tested for. */
 
 const PROBE_TIMEOUT_MS = 4000; // one round trip, then assume the socket is dead
+/* goOffline -> goOnline must not be the same tick: the SDK needs a moment to tear the socket down,
+   and doing both at once leaves the old connection in place on some browsers. */
+const REBUILD_DELAY_MS = 250;
 const RESUME_TIMEOUT_SWITCH_MS = 10000; // after this long, the banner offers a Reload
 let resumeHandlers = [];
 let hiddenAt = 0; // when the tab went hidden (0 = it was never hidden)
-let lastResumeAt = 0;
+let lastResumeAt = 0; // debounce only: the last time a resume was ACCEPTED
+let lastDoneAt = 0; // and the last time the last accepted one FINISHED
 let probing = null; // the in-flight probe (so two events share one round trip)
+let resuming = null; // the in-flight runResume (so two returns share one recovery)
+let rebuild = null; // the in-flight reconnectDatabase sequence
+let reloadTimer = null; // the Reload escape hatch, armed once per recovery
 
 /* WALL CLOCK, not performance.now(). A device that sleeps stops `performance.now()` (it measures
    time the process was running), so a phone asleep for ten minutes could report a two-second
@@ -239,9 +271,22 @@ function nowMs() {
   return Date.now();
 }
 
-/** How long the tab was hidden, in ms. 0 when it was not hidden (e.g. a bfcache restore). */
+/** How long the tab was hidden, in ms. 0 when it was not hidden. */
 export function hiddenFor() {
   return hiddenAt ? Math.max(0, nowMs() - hiddenAt) : 0;
+}
+
+/** Mark the tab as asleep RIGHT NOW. Kept separate from the event handler so the frozen and
+    bfcache paths can use the same clock. */
+function markHidden() {
+  hiddenAt = nowMs();
+  lastResumeAt = 0; // a fresh hide always earns a fresh probe
+}
+
+/** How long since the last accepted resume finished, or Infinity if none has. This is what tells
+    "we just recovered and it worked" apart from "we recovered and it did not". */
+function sinceLastResume() {
+  return lastDoneAt ? nowMs() - lastDoneAt : Infinity;
 }
 
 /* The probe. One real read with a deadline: if it does not answer, the socket is dead no matter
@@ -260,7 +305,11 @@ export function checkConnection() {
     } catch (e) {
       report("core: the database did not answer when the tab came back", e);
       noteConnectivity(false); // the SDK's own "connected" was wrong: correct it
-      reconnectDatabase();
+      /* WAIT for the rebuild. This used to fire reconnectDatabase() and return at once, so the
+         very next probe ran while the socket was still offline (goOnline is 250 ms away) - it
+         could only fail, and its failure started a SECOND rebuild. Awaiting makes the order
+         deterministic: probe -> rebuild -> (the caller decides what to probe next). */
+      await reconnectDatabase();
       return false;
     } finally {
       probing = null;
@@ -348,30 +397,89 @@ function offerReload() {
   if (button) button.addEventListener("click", () => location.reload());
 }
 
-/* One probe attempt, with the banner telling the truth while it runs. */
+/* Arm the "the user can always get out" escape hatch ONCE, when recovery starts, so it cannot be
+   cancelled by a later clearStatus()/sayStatus() in the same run. It used to be armed only before
+   the second probe; that probe can return in a few hundred milliseconds and its
+   sayStatus("Still not connected.") then replaced the button almost immediately, leaving text that
+   looks like a status line but is not a way out. */
+function armReloadEscape() {
+  if (reloadTimer) return;
+  reloadTimer = setTimeout(() => {
+    reloadTimer = null;
+    offerReload();
+  }, RESUME_TIMEOUT_SWITCH_MS);
+  /* nothing else may clear it: it is armed for the whole recovery, and clearStatus() below only
+     stops it when the recovery succeeded */
+}
+
+function stopReloadEscape() {
+  clearTimeout(reloadTimer);
+  reloadTimer = null;
+}
+
+/* One recovery attempt, with the banner telling the truth while it runs. Two probes at most: the
+   first one may fail, the rebuild it triggers is awaited, and the second one then runs on the NEW
+   socket. Deterministic order, one rebuild, no overlap. */
 async function probeWithStatus() {
+  armReloadEscape();
   sayStatus("Reconnecting…");
   const healthy = await checkConnection();
   if (healthy) {
     clearStatus();
+    stopReloadEscape();
     return true;
   }
-  // one more go: the SDK has just been restarted and the first read can still be refused
+  /* one more go: the rebuild has finished (checkConnection awaited it), so this probe runs against
+     a socket that has already been told goOnline */
   sayStatus("Reconnecting…");
-  retryTimer = setTimeout(() => offerReload(), RESUME_TIMEOUT_SWITCH_MS);
   const second = await checkConnection();
   if (second) {
     clearStatus();
+    stopReloadEscape();
     return true;
   }
-  sayStatus("Still not connected.");
+  /* the escape hatch is already armed; say what is true without removing it */
+  if (!reloadTimer) offerReload();
+  else sayStatus("Still not connected.");
   return false;
 }
 
-/* Run everything that has to happen after a resume. Returns what the handlers were given. */
-async function runResume() {
-  const wasDown = connectionState() === "down";
-  const plan = resumePlan({ hiddenMs: hiddenFor(), healthy: !wasDown });
+/* Run everything that has to happen after a resume. ONE at a time: if a recovery is already in
+   flight, the caller gets that same promise instead of starting a second one. Two overlapping runs
+   used to cancel each other's banner and push two refetches into the pages. */
+function runResume(restore) {
+  if (resuming) return resuming;
+  resuming = (async () => {
+    try {
+      return await doResume(restore === true);
+    } finally {
+      resuming = null;
+      lastDoneAt = nowMs();
+    }
+  })();
+  return resuming;
+}
+
+/* The last outcome a recovery reported.
+   `lastUnhealthy` lets the next return through the debounce window (see maybeResume).
+   `socketSuspect` says "the last probe failed, so the socket is still unproven" - which is NOT the
+   same as CONNECTIVITY.state === "down": a page that has never had a successful connection sits in
+   "connecting" for ever (noteConnectivity deliberately never reports the first answer as an
+   outage), and that page must still probe on every return. */
+let lastUnhealthy = false;
+let socketSuspect = false;
+
+async function doResume(restore) {
+  /* A restore from the back/forward cache is proof the page was not running, whatever the clock
+     says: the browser froze it without necessarily telling us. `hiddenAt` is 0 in that case, so the
+     old code computed hiddenMs = 0 and decided "nothing had time to die" - no probe, no refetch,
+     stale page. */
+  const wasDown = connectionState() === "down" || socketSuspect;
+  const hiddenMs = restore
+    ? Math.max(hiddenFor(), RESUME.restoreTrustMs)
+    : hiddenFor();
+  const plan = resumePlan({ hiddenMs, healthy: !wasDown });
+  if (restore) plan.probe = true; // unknown absence always earns a round trip
   hiddenAt = 0;
   if (plan.refresh) refreshLoginToken();
 
@@ -398,6 +506,8 @@ async function runResume() {
 
   /* A probe that says the socket is dead always means "re-ask": whatever is on screen was read
      through a socket that was not answering, so it cannot be trusted whatever the clock said. */
+  lastUnhealthy = !healthy;
+  socketSuspect = !healthy; // a failed recovery leaves the socket unproven: probe next time too
   const applied = { ...plan, healthy, refetch: plan.refetch || !healthy };
   for (const fn of resumeHandlers.slice()) {
     try {
@@ -419,19 +529,37 @@ export function onTabResumed(fn) {
   };
 }
 
+/* Every lifecycle event funnels through here. Three rules, in order:
+   1. a recovery already in flight owns the tab: share it, never start a second one;
+   2. returning to a tab fires several events at once (visibilitychange + resume + focus + pageshow,
+      and often online): debounce them into ONE recovery;
+   3. after a recovery that said "unhealthy", the very next return is allowed through even if it is
+      inside the debounce window - that is the "I came back, it was still broken, I came back again"
+      case, and swallowing it is what left a page dead until a reload. */
 function maybeResume(why) {
+  if (resuming) {
+    report("core: resume event during a running recovery, shared it (" + why + ")");
+    return resuming;
+  }
   const waited = nowMs() - lastResumeAt;
-  if (lastResumeAt && waited < RESUME.debounceMs) return;
+  const justRecovered = sinceLastResume() < RESUME.debounceMs;
+  if (lastResumeAt && waited < RESUME.debounceMs && !lastUnhealthy && justRecovered) return;
   lastResumeAt = nowMs();
-  report("core: tab resumed (" + why + ")", { hiddenMs: Math.round(hiddenFor()) });
-  runResume();
+  /* only a run that actually starts consumes the "unknown absence" flag, so a debounced event
+     cannot leak it into a later, unrelated return */
+  const restore = pendingRestore;
+  pendingRestore = false;
+  report("core: tab resumed (" + why + ")", {
+    hiddenMs: Math.round(hiddenFor()),
+    restore,
+  });
+  return runResume(restore);
 }
 
 function noteVisibility() {
   try {
     if (document.visibilityState === "hidden") {
-      hiddenAt = nowMs();
-      lastResumeAt = 0; // a fresh hide always earns a fresh probe
+      markHidden();
     } else if (document.visibilityState === "visible") {
       maybeResume("visible");
     }
@@ -440,17 +568,67 @@ function noteVisibility() {
   }
 }
 
+/* `focus` fires on window when the tab becomes the focused window. It is NOT a resume on its own
+   (clicking into a visible tab fires it), so it is only worth acting on when the tab has been
+   hidden long enough for the socket to have died - the plan decides that, this just forwards. A
+   window that never lost `hidden` costs nothing: hiddenFor() is 0 and the plan is empty. */
+function noteFocus() {
+  maybeResume("focus");
+}
+
+/* ---------- the lifecycle events, and why each one is here ----------
+   `visibilitychange` - the normal tab switch. Present on every browser.
+   `resume`           - the Document Lifecycle event a FROZEN page gets when it is unfrozen. Chrome
+                        Android freezes background tabs; the page wakes up with a socket the OS
+                        killed and, depending on the freeze path, no visibilitychange at all. Not
+                        listening to this was the main hole.
+   `freeze`           - the page is about to be frozen: record the moment, because the tab may be
+                        restored without any visibilitychange.
+   `pageshow`         - a back/forward-cache restore. `persisted` is the usual signal, but a page
+                        restored from a frozen state reports false on some builds, and the absence
+                        is unknown either way, so BOTH count as a restore.
+   `pagehide`         - the page is going away (into the bfcache or a freeze): same bookkeeping.
+   `online`           - the browser regained a network (not the same as the socket). */
+let pendingRestore = false;
+/* `pageshow` also fires on the FIRST load, where there is nothing to restore. Only a pageshow that
+   follows a pagehide/freeze (or carries persisted) is a restore - otherwise every cold start would
+   spend a round trip proving the connection it just built. */
+let sawPageHide = false;
+
+function noteRestore(why) {
+  /* the absence is unknown: this is either a bfcache restore or a wake from the freezer */
+  if (!hiddenAt) hiddenAt = nowMs();
+  pendingRestore = true;
+  maybeResume(why);
+}
+
 try {
   if (typeof document !== "undefined" && document.addEventListener) {
     document.addEventListener("visibilitychange", noteVisibility);
+    document.addEventListener("freeze", () => {
+      sawPageHide = true;
+      markHidden();
+      pendingRestore = true;
+    });
+    document.addEventListener("resume", () => noteRestore("resume"));
+    document.addEventListener("pagehide", () => {
+      sawPageHide = true;
+      if (!hiddenAt) hiddenAt = nowMs();
+    });
     /* a tab that is already hidden when this module runs (rare, but possible with a prerender) */
-    if (document.visibilityState === "hidden") hiddenAt = nowMs();
+    if (document.visibilityState === "hidden") markHidden();
   }
   if (typeof window !== "undefined" && window.addEventListener) {
     window.addEventListener("pageshow", (event) => {
-      if (event && event.persisted) maybeResume("pageshow");
+      if (event && event.persisted === true) return noteRestore("pageshow");
+      if (sawPageHide) {
+        sawPageHide = false;
+        return noteRestore("pageshow");
+      }
+      /* a cold start: the socket was created a moment ago, nothing to recover */
     });
     window.addEventListener("online", () => maybeResume("online"));
+    window.addEventListener("focus", noteFocus);
   }
 } catch (e) {
   report("core: could not watch the tab visibility", e);

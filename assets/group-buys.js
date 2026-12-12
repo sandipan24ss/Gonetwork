@@ -15,7 +15,7 @@ import {
   report,
   watchAuth,
   connectionState,
-  reconnectDatabase,
+  reconnectNow,
   onConnectionRestored,
   onTabResumed,
 } from "./core.js";
@@ -877,7 +877,7 @@ bindActions({
     loaded = false;
     loadError = "";
     render();
-    if (!reconnectDatabase()) location.reload();
+    if (!reconnectNow()) location.reload();
     setTimeout(retryListIfHung, 1500);
   },
   setFilter,
