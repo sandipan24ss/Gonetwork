@@ -86,7 +86,7 @@ body.sheet-open .sheet {
     600 13px Inter,
     system-ui,
     sans-serif;
-  line-height: 1;
+  line-height: var(--leading-none);
   white-space: nowrap;
   cursor: pointer;
 }
