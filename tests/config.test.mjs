@@ -290,3 +290,52 @@ test("leaving the admin page locks the dashboard, it does not sign the user out"
   const pagehide = admin.slice(admin.indexOf('addEventListener("pagehide"'));
   assert.doesNotMatch(pagehide.slice(0, 400), /signOut\(/, "pagehide must not end the session");
 });
+
+/* ---------- the design system stays a system ---------- */
+
+test("every page loads the token file before any other stylesheet", () => {
+  for (const page of readdirSync(root).filter((f) => f.endsWith(".html"))) {
+    const html = readFileSync(join(root, page), "utf8");
+    const links = [...html.matchAll(/<link rel="stylesheet" href="assets\/([a-z-]+\.css)"/g)].map(
+      (m) => m[1],
+    );
+    assert.equal(links[0], "tokens.css", `${page} must load tokens.css first`);
+  }
+});
+
+test("no stylesheet hard-codes a font size, radius or z-index again", () => {
+  const offenders = [];
+  for (const f of readdirSync(join(root, "assets")).filter((f) => f.endsWith(".css"))) {
+    if (f === "tokens.css") continue; // the token file is where raw values belong
+    const css = readFileSync(join(root, "assets", f), "utf8");
+    for (const [label, re] of [
+      ["font-size", /font-size:\s*[0-9.]+px/],
+      ["line-height", /line-height:\s*[0-9.]+;/],
+      ["border-radius", /border-radius:\s*[0-9]+px/],
+      ["z-index", /z-index:\s*[0-9]+/],
+    ]) {
+      if (re.test(css)) offenders.push(`${f}: raw ${label}`);
+    }
+  }
+  assert.deepEqual(offenders, [], "these bypass the design tokens: " + offenders.join(", "));
+});
+
+test("every CSS variable that is used is also defined", () => {
+  const sheets = readdirSync(join(root, "assets")).filter((f) => f.endsWith(".css"));
+  const defined = new Set();
+  for (const f of sheets) {
+    for (const m of readFileSync(join(root, "assets", f), "utf8").matchAll(/(--[a-z0-9-]+):/g)) {
+      defined.add(m[1]);
+    }
+  }
+  const used = new Set();
+  for (const f of sheets) {
+    for (const m of readFileSync(join(root, "assets", f), "utf8").matchAll(
+      /var\((--[a-z0-9-]+)/g,
+    )) {
+      used.add(m[1]);
+    }
+  }
+  const missing = [...used].filter((v) => !defined.has(v));
+  assert.deepEqual(missing, [], "undefined variables: " + missing.join(", "));
+});
