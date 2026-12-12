@@ -889,3 +889,172 @@ a:focus-visible {
   line-height: var(--leading-loose);
   max-width: 68ch;
 }
+
+/* ---------- dealer page: phone-first layout ----------
+   The dealer page puts forms, the status card and the listing list straight inside .main, which
+   has no side padding of its own, so on a phone every card touched the screen edge. This gives the
+   page its own gutters, one steady vertical rhythm, and controls that fit a thumb. */
+
+.dealer-main {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  padding: var(--space-5) var(--space-4) var(--space-8);
+}
+.dealer-main > * {
+  min-width: 0; /* a long word or a wide input can never stretch the page sideways */
+}
+.dealer-main .section-heading {
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+.dealer-main .section-heading h1 {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
+.dealer-main .post-form,
+.dealer-main .dealer-tracker,
+.dealer-main .auth-box,
+.dealer-main .checking {
+  width: 100%;
+}
+.dealer-main .field input,
+.dealer-main .field select,
+.dealer-main .field textarea,
+.dealer-main .uploader input[type="file"] {
+  max-width: 100%;
+}
+.dealer-main fieldset.uploader {
+  min-width: 0;
+}
+.dealer-main #listingCard > h2,
+.dealer-main #listingCard > .tracker-note {
+  margin-bottom: var(--space-3);
+}
+.dealer-main #listingCard .post-form {
+  margin-bottom: var(--space-4);
+}
+
+/* status card: the dot pulses while the server is being asked, so it never looks like an answer */
+.tracker-dot.loading {
+  background: var(--teal);
+  animation: tracker-pulse 1s ease-in-out infinite;
+}
+@keyframes tracker-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tracker-dot.loading {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/* the listings an approved dealer has published */
+.listing-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.listing-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.listing-row > div:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.listing-row strong {
+  overflow-wrap: anywhere;
+}
+.listing-meta {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.listing-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.listing-actions .dealer-cta {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+/* wider screens get more air */
+@media (min-width: 600px) {
+  .dealer-main {
+    padding: var(--space-6) var(--space-5) var(--space-8);
+    gap: var(--space-5);
+  }
+}
+
+/* phones */
+@media (max-width: 599px) {
+  .dealer-main .post-form,
+  .dealer-main .dealer-tracker,
+  .dealer-main .auth-box,
+  .dealer-main .checking {
+    padding: var(--space-4);
+  }
+  .dealer-main .field {
+    margin-bottom: var(--space-4);
+  }
+  /* 16px stops iOS Safari zooming the page when a field is tapped */
+  .dealer-main .field input,
+  .dealer-main .field select,
+  .dealer-main .field textarea {
+    font-size: var(--text-md);
+    min-height: 46px;
+  }
+  .dealer-main .field textarea {
+    min-height: 110px;
+  }
+  .dealer-main .uploader {
+    padding: var(--space-4);
+  }
+  .dealer-main .uploader-row > input[type="file"] {
+    flex: 1 1 100%;
+  }
+  /* primary actions are full width: easy to hit, nothing wraps awkwardly */
+  .dealer-main .post-form > .dealer-cta,
+  .dealer-main .post-form .uploader-row > .dealer-cta,
+  .dealer-main .uploader-row > .dealer-cta,
+  .dealer-main .auth-box .dealer-cta,
+  .dealer-main .dealer-tracker .dealer-cta {
+    width: 100%;
+    justify-self: stretch;
+  }
+  .listing-actions {
+    width: 100%;
+  }
+  .listing-actions .dealer-cta {
+    flex: 1;
+  }
+  .dealer-main .thumbs > li,
+  .thumbs > li {
+    width: 80px;
+    height: 80px;
+  }
+}
+
+.post-form > .tracker-note {
+  margin-bottom: var(--space-4);
+}

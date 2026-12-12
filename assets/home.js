@@ -864,14 +864,12 @@ async function loadDealerStatus() {
   renderProfile();
 }
 
-/* ImgBB serves the original file by default. The cards only ever show a ~200px tile, so ask
-   for the thumbnail variant instead: "i.ibb.co/<id>/<name>.jpg" -> ".../thumbs/<name>.jpg" is
-   the same picture an order of magnitude smaller. Anything that does not match the pattern
-   (older hosts, other URLs) is passed through untouched, and the link still opens the original. */
+/* The picture link is used as it is. An earlier version rewrote i.ibb.co links to a guessed
+   ".../thumbs/<name>" address; ImgBB does not publish thumbnails there, so every tile 404'd and
+   only the empty frame showed. New uploads are shrunk to 1600px before they are sent (see
+   upload.js), so the original is already a sensible size for a feed tile. */
 function thumbURL(url) {
-  const match = /^https?:\/\/i\.ibb\.co\/([A-Za-z0-9]+)\/(.+)$/.exec(url);
-  if (!match) return url;
-  return `https://i.ibb.co/${match[1]}/thumbs/${match[2]}`;
+  return url;
 }
 
 /* One delegated pair of listeners for every product picture on the page: no inline handlers
@@ -882,7 +880,20 @@ addEventListener(
   "error",
   (event) => {
     const img = event.target;
-    if (img instanceof HTMLImageElement) img.closest(".post-image")?.classList.add("broken");
+    if (!(img instanceof HTMLImageElement)) return;
+    const tile = img.closest(".post-image");
+    if (!tile) return;
+    /* a slow image host or a dropped connection is common on mobile data: try once more
+       before giving up and showing the neutral placeholder */
+    if (!img.dataset.retried) {
+      img.dataset.retried = "1";
+      const src = img.getAttribute("src") || "";
+      setTimeout(() => {
+        img.src = src;
+      }, 1200);
+      return;
+    }
+    tile.classList.add("broken");
   },
   true, // image errors do not bubble
 );

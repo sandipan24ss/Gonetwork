@@ -755,6 +755,10 @@ export async function api(path, body, options = {}) {
      talks to the image host and no extra origin is needed in the Content-Security-Policy. */
   const raw = options.rawBody;
   const url = API_BASE.replace(/\/+$/, "") + "/api" + path;
+  /* fetch() cannot report upload progress, so a picture upload that wants a percentage goes
+     through XMLHttpRequest. Same URL, same headers, same token: only the transport differs. */
+  if (raw && typeof options.onProgress === "function" && typeof XMLHttpRequest === "function")
+    return uploadWithProgress(url, raw, token, options);
   let res;
   const controller = typeof AbortController === "function" ? new AbortController() : null;
   const abortTimer = controller
@@ -782,6 +786,36 @@ export async function api(path, body, options = {}) {
   clearTimeout(abortTimer);
   if (!res.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
   return data;
+}
+
+/* One POST of raw bytes with a 0-100 progress callback. Resolves to the parsed JSON, rejects with
+   the same friendly messages api() uses. */
+function uploadWithProgress(url, raw, token, options) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.setRequestHeader("Content-Type", raw.type || "application/octet-stream");
+    xhr.setRequestHeader("Authorization", "Bearer " + token);
+    xhr.timeout = options.timeoutMs || 60000;
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0)
+        options.onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+    };
+    xhr.onload = () => {
+      let data = {};
+      try {
+        data = JSON.parse(xhr.responseText || "{}");
+      } catch {
+        data = {};
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new Error(data.detail || "Something went wrong. Please try again."));
+    };
+    xhr.onerror = () => reject(new Error("Can't reach the server. Check your internet and try again."));
+    xhr.ontimeout = () => reject(new Error("The server took too long to answer. Please try again."));
+    xhr.onabort = () => reject(new Error("The upload was cancelled."));
+    xhr.send(raw);
+  });
 }
 
 export const authMessages = {
