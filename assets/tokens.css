@@ -48,6 +48,11 @@
   --lime: #b9dcff;
   --focus: #9cc9ff;
 
+  /* ---------- font families ----------
+     Two stacks only: Inter for the app, Fraunces for the landing hero headline. */
+  --font-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: Fraunces, Georgia, serif;
+
   /* ---------- type ----------
      Seven sizes, down from 33. Everything else snaps to the nearest step. */
   --text-xs: 12px; /* captions, meta */

@@ -6,8 +6,8 @@
   --dim: var(--teal-wash);
   --lime: var(--teal-wash);
   --coral: var(--teal);
-  --ink: var(--ink); /* was var(--teal) - now matches the app */
-  --muted: var(--muted); /* was var(--teal) - now matches the app */
+   /* was var(--teal) - now matches the app */
+   /* was var(--teal) - now matches the app */
 }
 * {
   box-sizing: border-box;
@@ -19,14 +19,14 @@ html {
   scroll-behavior: smooth;
 }
 body {
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--font-body);
   color: var(--ink);
   line-height: var(--leading-loose);
   overflow-x: hidden;
 }
 h1,
 h2 {
-  font-family: Fraunces, Georgia, serif;
+  font-family: var(--font-display);
   font-weight: 800;
   line-height: var(--leading-tight);
   letter-spacing: -0.01em;
@@ -311,7 +311,7 @@ h2 {
 .timeline {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 28px;
   margin-top: 64px;
 }
@@ -361,7 +361,7 @@ h2 {
   border: 2px solid var(--ink);
 }
 .t .n {
-  font-family: Fraunces, serif;
+  font-family: var(--font-display);
   font-style: italic;
   font-size: var(--text-base);
   color: var(--coral);
@@ -369,7 +369,7 @@ h2 {
   margin-bottom: 6px;
 }
 .t h3 {
-  font-family: Fraunces, serif;
+  font-family: var(--font-display);
   font-size: var(--text-xl);
   font-weight: 800;
   margin-bottom: 8px;
@@ -410,7 +410,7 @@ h2 {
   text-transform: uppercase;
 }
 .row h3 {
-  font-family: Fraunces, serif;
+  font-family: var(--font-display);
   font-size: clamp(26px, 3.6vw, 44px);
   font-weight: 500;
   line-height: var(--leading-tight);
@@ -544,7 +544,7 @@ h2 {
   margin-top: 28px;
 }
 .dlist li {
-  font-family: Fraunces, serif;
+  font-family: var(--font-display);
   font-size: clamp(26px, 3.4vw, 40px);
   font-weight: 500;
   line-height: var(--leading-normal);
@@ -555,7 +555,7 @@ h2 {
   color: var(--ink);
 }
 .dlist li span {
-  font-family: Inter, sans-serif;
+  font-family: var(--font-body);
   font-size: var(--text-base);
   color: var(--muted);
   margin-left: 12px;
@@ -711,7 +711,7 @@ footer {
 .tab {
   background: none;
   border: 0;
-  font-family: Fraunces, serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: var(--text-xl);
   color: rgba(11, 31, 69, 0.3);

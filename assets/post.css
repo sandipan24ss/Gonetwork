@@ -4,8 +4,6 @@
   --blue: var(--teal);
   --blue-dark: var(--teal-dark);
   --text: var(--ink);
-  --muted: var(--muted);
-  --line: var(--line);
   --bg: var(--surface);
 }
 
@@ -16,7 +14,7 @@
 }
 
 body {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-body);
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
@@ -48,7 +46,7 @@ header {
 main {
   width: 100%;
   max-width: 850px;
-  margin: 35px auto;
+  \1: var(--space-7) auto;
   padding: 0 25px 50px;
 }
 
@@ -68,9 +66,7 @@ main {
   line-height: var(--leading-relaxed);
 }
 
-.field {
-  margin-bottom: 26px;
-}
+
 
 label {
   display: block;
