@@ -1,4 +1,4 @@
-import { auth, api, watchAuth, report } from "./core.js";
+import { auth, api, watchAuth } from "./core.js";
 
 const byId = (id) => document.getElementById(id);
 const areaInput = byId("areaInput");
