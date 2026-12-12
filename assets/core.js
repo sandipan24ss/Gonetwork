@@ -14,7 +14,14 @@ import {
   signInWithEmailAndPassword,
   updateProfile,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import {
+  getDatabase,
+  get,
+  goOffline,
+  goOnline,
+  onValue,
+  ref,
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBcLX7dcMjK3CWrmWydS0KBMurNArcAK6g",
@@ -50,6 +57,111 @@ setPersistence(auth, browserLocalPersistence).catch((e) =>
   report("core: could not set the login persistence", e),
 );
 export const db = getDatabase(app);
+
+/* ---------- the database connection, and how it dies quietly ----------
+   The Realtime Database SDK keeps one long-lived WebSocket. When that socket dies in a way the
+   socket itself cannot see (a carrier NAT that drops the mapping while the phone sleeps, a Wi-Fi
+   to mobile handoff, a captive portal, a proxy that eats idle connections) the SDK's own
+   keep-alive does not detect it. Its listeners then simply never call back again: no error
+   callback, no data, no event. Measured behaviour on the live site: the feed stalls, the user is
+   told "the database did not answer", and only deleting the browser's data - which resets the
+   SDK's own connection state - brings it back.
+
+   Nothing in this project watched for that. This does, using the SDK's own signal: `.info/connected`.
+
+     * `.info/connected` is a normal listener maintained by the SDK. It reports false when the
+       socket has gone and true again after the SDK re-handshakes.
+     * Only a `true -> false` transition counts; the SDK's first answer is normally `false`
+       while it is still connecting, and that must never be treated as an outage.
+     * While the socket is down, nothing in the page can receive data, so the page is told
+       (via GNSession.markDataDown) and can stop showing a spinner it cannot resolve.
+     * When it comes back, the SDK replays every active listen on the new socket by itself. No
+       listener is re-created here, so nothing is double-subscribed.
+
+   The auth token is not touched: the SDK re-authenticates the socket with the current user
+   internally, and re-asking for a token is left to the page that actually needs one. */
+
+const CONNECTIVITY = { state: "unknown", everUp: false, down: [] };
+
+function noteConnectivity(connected) {
+  const was = CONNECTIVITY.state;
+  if (connected) {
+    CONNECTIVITY.state = "up";
+    CONNECTIVITY.everUp = true;
+    if (was === "down") {
+      /* the socket is back: tell the page so it can re-ask for what it was waiting for */
+      for (const fn of CONNECTIVITY.down.splice(0)) {
+        try {
+          fn("up");
+        } catch (e) {
+          report("core: connection-recovery listener failed", e);
+        }
+      }
+    }
+    if (window.GNSession && window.GNSession.markDataUp) window.GNSession.markDataUp();
+    return;
+  }
+  /* never report the initial "still connecting" as an outage */
+  if (!CONNECTIVITY.everUp) {
+    CONNECTIVITY.state = "connecting";
+    return;
+  }
+  CONNECTIVITY.state = "down";
+  if (window.GNSession && window.GNSession.markDataDown) window.GNSession.markDataDown();
+}
+
+/* One probe immediately, then the live listener. The probe makes the very first answer count, so
+   a socket that is already dead when the page opens is recognised as down rather than being
+   mistaken for "still connecting" for ever. A failure here is not fatal: the listener below still
+   reports every transition it sees. */
+get(ref(db, ".info/connected"))
+  .then((snap) => noteConnectivity(snap.val() === true))
+  .catch((e) => report("core: could not read the connection state", e));
+
+onValue(
+  ref(db, ".info/connected"),
+  (snap) => noteConnectivity(snap.val() === true),
+  (e) => report("core: could not watch the database connection", e),
+);
+
+/* Run `fn` when the socket comes back after having been down. Returns an unsubscribe. */
+export function onConnectionRestored(fn) {
+  CONNECTIVITY.down.push(fn);
+  return () => {
+    const i = CONNECTIVITY.down.indexOf(fn);
+    if (i >= 0) CONNECTIVITY.down.splice(i, 1);
+  };
+}
+
+export const connectionState = () => CONNECTIVITY.state;
+
+/* session.js is a classic script and cannot import this, so the one page-level way to reset the
+   socket is published here. It is the same function the "Reconnect to the database" button runs. */
+try {
+  window.GNReconnect = reconnectDatabase;
+} catch {
+  /* a page without the global still works */
+}
+
+/* A last resort the pages can offer to the user: drop the socket and let the SDK rebuild it.
+   The SDK replays every active listen on the new connection, so this is safe to call while a
+   page is open, and it does not sign anybody out. */
+export function reconnectDatabase() {
+  try {
+    goOffline(db);
+    setTimeout(() => {
+      try {
+        goOnline(db);
+      } catch (e) {
+        report("core: could not resume the database connection", e);
+      }
+    }, 250);
+    return true;
+  } catch (e) {
+    report("core: could not restart the database connection", e);
+    return false;
+  }
+}
 
 /* ---------- one auth listener for the whole page ----------
    Every page calls this instead of onAuthStateChanged() directly. It behaves the same, but it tells

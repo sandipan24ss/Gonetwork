@@ -8,7 +8,17 @@ import {
   limitToLast,
   endBefore,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-import { db, api, authenticate, authError, report, watchAuth } from "./core.js";
+import {
+  db,
+  api,
+  authenticate,
+  authError,
+  report,
+  watchAuth,
+  connectionState,
+  reconnectDatabase,
+  onConnectionRestored,
+} from "./core.js";
 import {
   esc,
   initials,
@@ -193,6 +203,8 @@ function retryListIfHung() {
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("online", retryListIfHung);
 }
+/* the socket, not the network: same recovery path, see the note in core.js */
+onConnectionRestored(retryListIfHung);
 
 /* Membership resolution.
    - Preferred: one read of the /userGroups/{uid} index (the backend already writes it).
@@ -312,9 +324,15 @@ function render() {
       (loadError === "denied"
         ? "The database is not allowing reads yet. Check the Firebase database rules."
         : loadError === "timeout"
-          ? "The database did not answer in time. Check your internet connection and try again."
+          ? connectionState() === "down"
+            ? "The connection to the database dropped. Reconnect to load the group buys again."
+            : "The database did not answer in time. Check your internet connection and try again."
           : "Check your internet connection and refresh the page.") +
-      '</p><button type="button" class="btn btn-main" data-action="retryList">Try again</button></div>';
+      '</p><button type="button" class="btn btn-main" data-action="' +
+      (loadError === "timeout" ? "reconnectData" : "retryList") +
+      '">' +
+      (loadError === "timeout" ? "Reconnect" : "Try again") +
+      "</button></div>";
     return;
   }
   const needsUser = filter === "joined" || filter === "mine"; // these views depend on who you are
@@ -833,6 +851,13 @@ addEventListener("keydown", (e) => {
 bindActions({
   loadMore,
   retryList: () => startNewestListener(),
+  reconnectData: () => {
+    loaded = false;
+    loadError = "";
+    render();
+    if (!reconnectDatabase()) location.reload();
+    setTimeout(retryListIfHung, 1500);
+  },
   setFilter,
   openCreate,
   closeModal,

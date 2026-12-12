@@ -6,7 +6,17 @@ import {
   orderByChild,
   limitToLast,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-import { db, api, authenticate, authError, report, watchAuth } from "./core.js";
+import {
+  db,
+  api,
+  authenticate,
+  authError,
+  report,
+  watchAuth,
+  connectionState,
+  reconnectDatabase,
+  onConnectionRestored,
+} from "./core.js";
 import {
   esc,
   initials,
@@ -526,8 +536,10 @@ function loadInbox() {
   clearTimeout(inboxTimer);
   inboxTimer = setTimeout(() => {
     if (inboxAnswered) return;
-    listEl.innerHTML =
-      '<div class="empty"><h3>Couldn\'t load messages</h3><p>The database did not answer in time. Check your internet connection.</p><button type="button" class="btn btn-main" data-action="retryInbox">Try again</button></div>';
+    const down = connectionState() === "down";
+    listEl.innerHTML = down
+      ? '<div class="empty"><h3>Couldn\'t load messages</h3><p>The connection to the database dropped. Reconnect to load your chats again — nothing is lost.</p><button type="button" class="btn btn-main" data-action="reconnectData">Reconnect</button></div>'
+      : '<div class="empty"><h3>Couldn\'t load messages</h3><p>The database did not answer in time. Check your internet connection.</p><button type="button" class="btn btn-main" data-action="retryInbox">Try again</button></div>';
   }, INBOX_TIMEOUT_MS);
   stopInbox = onValue(
     ref(db, "userChats/" + user.uid),
@@ -641,9 +653,23 @@ thread.addEventListener("click", (event) => {
 
 /* "Try again" in the inbox error state: a failed read is recoverable without a reload */
 listEl.addEventListener("click", (event) => {
-  const el = event.target.closest('[data-action="retryInbox"]');
-  if (!el) return;
-  loadInbox();
+  const retry = event.target.closest('[data-action="retryInbox"]');
+  if (retry) {
+    loadInbox();
+    return;
+  }
+  const reconnect = event.target.closest('[data-action="reconnectData"]');
+  if (reconnect) {
+    reconnect.disabled = true;
+    reconnect.textContent = "Reconnecting…";
+    if (!reconnectDatabase()) location.reload();
+    setTimeout(loadInbox, 1500);
+  }
+});
+
+/* the socket returning is not the same as the browser coming back online: re-ask when it does */
+onConnectionRestored(() => {
+  if (user && !Object.keys(chats).length) loadInbox();
 });
 
 /* keep "5m / 2h" labels fresh */

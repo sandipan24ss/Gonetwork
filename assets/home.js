@@ -11,7 +11,18 @@ import {
   endBefore,
   get,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-import { auth, db, api, authenticate, authError, report, watchAuth } from "./core.js";
+import {
+  auth,
+  db,
+  api,
+  authenticate,
+  authError,
+  report,
+  watchAuth,
+  connectionState,
+  reconnectDatabase,
+  onConnectionRestored,
+} from "./core.js";
 import {
   isVerifiedDealer,
   esc as escapeHTML,
@@ -291,6 +302,10 @@ startNewestListener();
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("online", () => retryFeedIfHung(0));
 }
+/* The socket coming back is not the same event as the browser coming back online: a phone that
+   never left Wi-Fi can still lose the database connection. The SDK replays the listen itself, so
+   this only covers the case where the page had already given up and stopped listening. */
+onConnectionRestored(() => retryFeedIfHung(0));
 
 /* ---------- FIREBASE: LOGIN STATE + PROFILE ---------- */
 let stopProfileListener = null;
@@ -399,9 +414,19 @@ function renderFeed() {
   }
   /* A silent database used to mean an empty feed forever. Now it says so, with a way to retry. */
   if (postsTimedOut && !posts.length) {
+    /* A dead socket is the usual cause, and it is recoverable without a reload: say so and offer
+       the one action that actually fixes it. */
+    const linkDown = connectionState() === "down";
     feed.innerHTML = `<div class="empty-state"><h3>Couldn't load posts</h3>
-      <p>${postsHung ? "The connection to the database did not answer. Check your internet connection and try again." : "Something went wrong while loading posts."}</p>
-      <button type="button" class="btn btn-main" data-action="reloadPage">Reload</button></div>`;
+      <p>${
+        linkDown
+          ? "The connection to the database dropped. Reconnect to load your posts again — nothing is lost."
+          : postsHung
+            ? "The database did not answer. Check your internet connection and try again."
+            : "Something went wrong while loading posts."
+      }</p>
+      <button type="button" class="btn btn-main" data-action="reconnectData">Reconnect</button>
+      <button type="button" class="btn" data-action="reloadPage">Reload</button></div>`;
     return;
   }
   if (postsError) {
@@ -1096,6 +1121,17 @@ addEventListener("keydown", (event) => {
 bindActions({
   loadMore,
   reloadPage: () => location.reload(),
+  reconnectData: () => {
+    postsLoaded = false;
+    postsTimedOut = false;
+    postsHung = false;
+    postsLoading = true;
+    postsError = "";
+    renderFeed();
+    if (!reconnectDatabase()) location.reload();
+    /* the SDK replays the listen after it resumes; if it does not, ask again shortly */
+    setTimeout(() => retryFeedIfHung(0), 1500);
+  },
   showPage,
   setCategory,
   openAuth,

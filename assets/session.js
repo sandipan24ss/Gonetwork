@@ -66,23 +66,124 @@
     );
   }
 
-  function showError(title, body) {
+  /* Data-layer states, driven by the connection watchdog in core.js. A spinner on this page can
+     only ever resolve if the socket is up, so when it drops the page is told, and when it is back
+     the page's own retry runs. */
+  function markDataDown() {
+    try {
+      document.documentElement.setAttribute("data-conn", "down");
+    } catch {
+      /* ignore */
+    }
+    /* The user was being shown stale posts with no hint that nothing had updated for minutes.
+       The offline banner already exists on every page, so it is reused rather than duplicated. */
+    try {
+      var banner = document.getElementById("netStatus");
+      if (banner && navigator.onLine !== false) {
+        banner.textContent = "Lost the connection to the database. Reconnecting…";
+        banner.hidden = false;
+      }
+    } catch {
+      /* ignore */
+    }
+    for (var i = 0; i < downHandlers.length; i++) {
+      try {
+        downHandlers[i]();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  }
+
+  function markDataUp() {
+    try {
+      document.documentElement.setAttribute("data-conn", "up");
+    } catch {
+      /* ignore */
+    }
+    try {
+      var banner = document.getElementById("netStatus");
+      if (banner) banner.textContent = "";
+    } catch {
+      /* ignore */
+    }
+    for (var i = 0; i < upHandlers.length; i++) {
+      try {
+        upHandlers[i]();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  }
+
+  var downHandlers = [];
+  var upHandlers = [];
+
+  function showError(title, body, buttons) {
     var el = errorPanel();
+    el.hidden = false;
+    var extra = Array.isArray(buttons) ? buttons : [];
     el.innerHTML =
-      "<h2></h2><p></p>" +
-      '<button type="button" class="boot-retry">Reload the page</button> ' +
-      '<button type="button" class="boot-retry boot-hard">Clear saved files and reload</button>' +
-      '<p class="boot-hint"></p>';
+      "<h2></h2><p></p><div class=\"boot-actions\"></div><p class=\"boot-hint\"></p>";
     el.querySelector("h2").textContent = title;
     el.querySelector("p").textContent = body;
+    var actions = el.querySelector(".boot-actions");
+    extra.forEach(function (spec) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "boot-retry";
+      b.textContent = spec.label;
+      b.addEventListener("click", spec.onClick);
+      actions.appendChild(b);
+      actions.appendChild(document.createTextNode(" "));
+    });
+    var reloadBtn = document.createElement("button");
+    reloadBtn.type = "button";
+    reloadBtn.className = "boot-retry";
+    reloadBtn.textContent = "Reload the page";
+    actions.appendChild(reloadBtn);
+    actions.appendChild(document.createTextNode(" "));
+    var hardBtn = document.createElement("button");
+    hardBtn.type = "button";
+    hardBtn.className = "boot-retry boot-hard";
+    hardBtn.textContent = "Clear saved files and reload";
+    actions.appendChild(hardBtn);
+    var connectHint = document.createElement("p");
+    connectHint.className = "boot-hint";
+    connectHint.textContent =
+      "If it still won't load, the connection to the database may be stuck. Reconnect to fix it without losing anything.";
+    var reconnectBtn = document.createElement("button");
+    reconnectBtn.type = "button";
+    reconnectBtn.className = "boot-retry";
+    reconnectBtn.textContent = "Reconnect to the database";
+    reconnectBtn.addEventListener("click", function () {
+      var go = window.GNReconnect;
+      if (typeof go !== "function") return;
+      reconnectBtn.disabled = true;
+      reconnectBtn.textContent = "Reconnecting…";
+      var ok = go();
+      setTimeout(function () {
+        if (!ok) {
+          reconnectBtn.disabled = false;
+          reconnectBtn.textContent = "Reconnect to the database";
+          return;
+        }
+        location.reload();
+      }, 1200);
+    });
     el.querySelector(".boot-hint").textContent =
       "If this keeps happening, check your internet connection, then reload.";
-    el.querySelector(".boot-retry").addEventListener("click", function () {
+    if (window.GNReconnect) {
+      actions.appendChild(reconnectBtn);
+      actions.appendChild(document.createTextNode(" "));
+      el.appendChild(connectHint);
+    }
+    reloadBtn.addEventListener("click", function () {
       location.reload();
     });
     /* For a cached copy that is itself broken: drop the saved files and start clean. Runs in
        offline.js, which is already loaded by the time this panel can appear. */
-    el.querySelector(".boot-hard").addEventListener("click", function () {
+    hardBtn.addEventListener("click", function () {
       try {
         window.dispatchEvent(new Event("gn:hard-reload"));
       } catch {
@@ -246,6 +347,14 @@
       markBoot: markBoot,
       showError: showError,
       clearError: clearError,
+      markDataDown: markDataDown,
+      markDataUp: markDataUp,
+      onDataDown: function (fn) {
+        downHandlers.push(fn);
+      },
+      onDataUp: function (fn) {
+        upHandlers.push(fn);
+      },
       actionsReady: actionsReady,
       clearWatchdog: clearWatchdog,
       WATCHDOG_MS: WATCHDOG_MS,
