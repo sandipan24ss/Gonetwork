@@ -192,6 +192,11 @@ function waitForSocketConnected(timeoutMs = 8000) {
         finish(false);
       },
     );
+    /* Some test doubles (and unusual SDK wrappers) may invoke the initial value synchronously. */
+    if (settled && stop) {
+      stop();
+      stop = null;
+    }
   });
 }
 
