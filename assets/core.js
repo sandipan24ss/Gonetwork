@@ -181,7 +181,10 @@ function waitForSocketConnected(timeoutMs = 8000) {
     stop = onValue(
       ref(db, ".info/connected"),
       (snap) => {
-        if (snap.val() === true) finish(true);
+        if (snap.val() === true) {
+          noteConnectivity(true);
+          finish(true);
+        }
       },
       (e) => {
         report("core: could not confirm the rebuilt database connection", e);
