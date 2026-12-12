@@ -115,20 +115,14 @@ test("the thresholds the code uses are the ones these tests assume", () => {
 
 /* ---------- core.js: the probe, the debounce, the token ---------- */
 
-test("core.js probes with real data, not a .info path and not the SDK's opinion", () => {
+test("core.js probes the server over uncached HTTP, not Firebase's local read cache", () => {
   const core = read("core.js");
-  assert.match(
-    core,
-    /get\(query\(ref\(db, "posts"\), limitToLast\(1\)\)\)/,
-    "the probe must read a path the SERVER answers: .info reads can be served without the server",
-  );
-  assert.doesNotMatch(
-    core,
-    /ref\(db, "\.info\/serverTimeOffset"\)/,
-    "a .info path is answered from the SDK's own estimate - it cannot prove the socket is alive",
-  );
+  assert.match(core, /fetch\(\x60\$\{firebaseConfig\.databaseURL\}\/posts\.json\?shallow=true\x60/);
+  assert.match(core, /cache: "no-store"/, "the probe must bypass browser HTTP caching");
+  assert.match(core, /response\.ok/, "only a successful server response is healthy");
   assert.match(core, /PROBE_TIMEOUT_MS = 4000/, "the probe must give up after 4s");
   assert.match(core, /withTimeout\(/, "the probe must go through withTimeout");
+  assert.doesNotMatch(core, /get\(query\(ref\(db, "posts"/, "SDK get() may fall back to local cache");
 });
 
 test("the probe target is readable by anyone, so a guest resume works too", () => {
@@ -137,7 +131,6 @@ test("the probe target is readable by anyone, so a guest resume works too", () =
      changed, the probe would time out for guests and every resume would rebuild the socket. */
   const rules = JSON.parse(readFileSync(rulesFile(), "utf8"));
   assert.equal(rules.rules.posts[".read"], true, "the probe path must stay publicly readable");
-  assert.ok(rules.rules.posts[".indexOn"].includes("created"), "limitToLast needs the index");
 });
 
 test("hiddenFor uses the wall clock, so a sleeping device is counted", () => {
