@@ -137,10 +137,12 @@ test("hiddenFor uses the wall clock, so a sleeping device is counted", () => {
 
 test("a failed probe rebuilds the socket before anybody is told", () => {
   const core = read("core.js");
+  /* Fix 14: the rebuild is AWAITED, not fired and forgotten. Fire-and-forget let the retry probe
+     run against a socket that was still offline, which could only fail and start a second rebuild. */
   assert.match(
     core,
-    /catch \(e\) \{[\s\S]{0,400}?reconnectDatabase\(\);/,
-    "a probe that fails must call reconnectDatabase() (goOffline -> goOnline)",
+    /catch \(e\) \{[\s\S]{0,600}?await reconnectDatabase\(\);/,
+    "a probe that fails must await reconnectDatabase() (goOffline -> goOnline)",
   );
   assert.match(core, /export function checkConnection\(\)/);
   assert.match(core, /export function onTabResumed\(fn\)/);
@@ -150,11 +152,15 @@ test("resume is triggered by visibility, bfcache and online, and debounced", () 
   const core = read("core.js");
   assert.match(core, /addEventListener\("visibilitychange"/);
   assert.match(core, /document\.visibilityState === "visible"/);
-  assert.match(core, /event\.persisted/, "a bfcache restore must count as a resume");
+  assert.match(core, /persisted === true/, "a bfcache restore must count as a resume");
   assert.match(core, /addEventListener\("online"/);
+  /* Fix 14: `resume`, `freeze`, `pagehide` and `focus` joined the list (see the behavioural
+     lifecycle tests). The debounce is now part of a three-rule gate. */
+  assert.match(core, /addEventListener\("resume"/, "a frozen tab is woken by `resume`");
+  assert.match(core, /addEventListener\("freeze"/);
   assert.match(
     core,
-    /waited < RESUME\.debounceMs\) return/,
+    /waited < RESUME\.debounceMs && !lastUnhealthy && justRecovered\) return/,
     "returning to a tab fires several events: one probe, not three",
   );
 });
@@ -244,11 +250,12 @@ test("the older-page read has a deadline, so the button cannot stay stuck", () =
 });
 
 test("each page re-runs its own load function on a resume", () => {
-  assert.match(read("messages.js"), /onTabResumed\([\s\S]{0,200}?loadInbox\(\)/);
+  /* Fix 14: the resume keeps the inbox on screen while it re-asks (loadInbox(true)). */
+  assert.match(read("messages.js"), /onTabResumed\([\s\S]{0,300}?loadInbox\(true\)/);
   assert.match(
     read("messages.js"),
-    /subscribeThread\(current\.id\)/,
-    "the open conversation listener must be re-subscribed",
+    /subscribeThread\(current\.id, true\)/,
+    "the open conversation listener must be re-subscribed, keeping what is on screen",
   );
   assert.match(read("group-buys.js"), /onTabResumed\([\s\S]{0,120}?startNewestListener\(true\)/);
   assert.match(read("group-buys.js"), /onTabResumed\([\s\S]{0,200}?loadMembership\(\)/);
@@ -269,8 +276,8 @@ test("a half-typed reply survives a resume", () => {
   );
   assert.match(
     messages,
-    /function subscribeThread\(chatId\)/,
-    "the thread listener must be re-makeable on its own",
+    /function subscribeThread\(chatId, keep = false\)/,
+    "the thread listener must be re-makeable on its own without reopening the chat",
   );
   const start = messages.indexOf("onTabResumed((plan) =>");
   let depth = 0,
@@ -286,7 +293,7 @@ test("a half-typed reply survives a resume", () => {
     }
   }
   const body = messages.slice(start, end);
-  assert.match(body, /subscribeThread\(current\.id\)/, "only the listener is replaced");
+  assert.match(body, /subscribeThread\(current\.id, true\)/, "only the listener is replaced");
   assert.doesNotMatch(body, /input\.value\s*=/, "the draft must not be cleared");
   assert.doesNotMatch(body, /loadedMessages\s*=\s*\[\]/, "the loaded messages must not be dropped");
   assert.match(body, /thread\.scrollTop/, "and the scroll position is carried over");
