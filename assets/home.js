@@ -531,7 +531,8 @@ function renderFeed() {
     feed.innerHTML = `
    <div class="empty-state">
     <h3>${nothingYet ? "No posts yet" : showingMyPosts && !query ? "You haven't posted yet" : "No posts found"}</h3>
-    <p>${nothingYet ? "New posts will show up here as soon as someone creates one." : showingMyPosts && !query ? "Tap Create Post to share what you want to buy." : "Try searching for another product or location."}</p>
+    <p>${nothingYet ? "Be the first to start a conversation. Share what you want to buy and connect with others nearby." : showingMyPosts && !query ? "Create your first post to let the community know what you're looking for." : "Try a different product, location or category."}</p>
+    ${nothingYet || (showingMyPosts && !query) ? '<a class="btn btn-main" href="post.html">Create a post</a>' : ""}
    </div>`;
     return;
   }
