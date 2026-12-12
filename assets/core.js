@@ -138,13 +138,9 @@ function noteConnectivity(connected) {
   if (window.GNSession && window.GNSession.markDataDown) window.GNSession.markDataDown();
 }
 
-/* One probe immediately, then the live listener. The probe makes the very first answer count, so
-   a socket that is already dead when the page opens is recognised as down rather than being
-   mistaken for "still connecting" for ever. A failure here is not fatal: the listener below still
-   reports every transition it sees. */
-get(ref(db, ".info/connected"))
-  .then((snap) => noteConnectivity(snap.val() === true))
-  .catch((e) => report("core: could not read the connection state", e));
+/* The live .info/connected listener below supplies the initial state and every later
+   transition. Do not use a separate get(): it can be served from cache and is not a socket
+   health signal. */
 
 /* The subscription is held in a variable so it can be re-created: goOffline() cancels every
    listen, including this one, so a manual Reconnect used to leave the page blind to the very
