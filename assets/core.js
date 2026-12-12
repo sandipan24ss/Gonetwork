@@ -344,13 +344,15 @@ function sinceLastResume() {
   return lastDoneAt ? nowMs() - lastDoneAt : Infinity;
 }
 
-/* Probe the actual Realtime Database HTTP endpoint, not get(). Firebase get() may fall
-   back to the SDK's local cache when it cannot obtain a server value, falsely reporting that a
-   suspended tab's dead connection is healthy. The REST shallow read returns only keys and
-   bypasses both the SDK cache and browser HTTP caching. */
+/* A REST read alone cannot prove the Realtime Database WebSocket is alive: HTTP may work
+   while the SDK's long-lived socket is stale. Firebase get() is also unsuitable because it may
+   fall back to local cache. Require BOTH an uncached server response and a fresh SDK socket
+   handshake: goOffline/goOnline deliberately resets the old socket, then .info/connected must
+   report true before this check succeeds. */
 export function checkConnection() {
   if (probing) return probing;
   probing = (async () => {
+    let serverResponded = false;
     try {
       const response = await withTimeout(
         fetch(`${firebaseConfig.databaseURL}/posts.json?shallow=true`, {
@@ -362,17 +364,20 @@ export function checkConnection() {
         "probe timeout",
       );
       if (!response.ok) throw new Error(`database probe returned HTTP ${response.status}`);
-      return true;
+      serverResponded = true;
     } catch (e) {
-      report("core: the database did not answer when the tab came back", e);
-      noteConnectivity(false); // the socket may still look healthy to the SDK
-      /* Wait for a real .info/connected=true transition before page listeners refetch. */
-      await reconnectDatabase();
-      return false;
-    } finally {
-      probing = null;
+      report("core: the database HTTP endpoint did not answer after a resume", e);
     }
-  })();
+    /* Always rebuild the socket, even when HTTP succeeds: HTTP success cannot prove that the
+       existing WebSocket is still usable after the browser froze this tab. */
+    const socketConnected = await reconnectDatabase();
+    if (!socketConnected) {
+      report("core: the database WebSocket did not reconnect after a resume");
+    }
+    return serverResponded && socketConnected;
+  })().finally(() => {
+    probing = null;
+  });
   return probing;
 }
 
