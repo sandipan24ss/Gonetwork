@@ -1308,3 +1308,35 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Group-buy cards share the same hierarchy as marketplace posts. */
+.card .name {
+  color: var(--ink);
+  font-size: clamp(20px, 2.8vw, 24px);
+  line-height: 1.24;
+  letter-spacing: -.035em;
+  margin-bottom: 14px;
+}
+.card .meta { color: var(--muted); font-size: 10px; letter-spacing: .08em; }
+.card .box {
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--tint) 76%, white);
+  padding: 14px;
+}
+.card .box strong { color: var(--ink); font-size: 16px; }
+.card .progress { margin-top: 16px; }
+.card .bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--soft);
+}
+.card .bar i { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width .35s ease; }
+.card .details { color: var(--muted); line-height: 1.65; }
+.card .actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 17px; padding-top: 15px; border-top: 1px solid var(--line); }
+.card .actions .btn { flex: 1 1 auto; }
+.card .btn-done { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 24%, transparent); }
+@media (max-width: 420px) {
+  .card .actions .btn { flex: 1 1 100%; }
+}
