@@ -220,11 +220,11 @@ async function loadCore({ onLine = true, probe = "answer", slowMs = 50 } = {}) {
   set("localStorage", { getItem: () => null, setItem() {} });
   set("URLSearchParams", URLSearchParams);
   set("fetch", async () => {
-    E.probes.push("posts");
-    if (E.probe === "hang") return new Promise(() => {});
-    if (E.probe === "reject") throw new Error("dead socket");
+    globalThis[envKey].probes.push("posts");
+    if (globalThis[envKey].probe === "hang") return new Promise(() => {});
+    if (globalThis[envKey].probe === "reject") throw new Error("dead socket");
     return new Promise((resolve) =>
-      setTimeout(() => resolve({ ok: true, status: 200 }), E.probe === "slow" ? E.slowMs : 0),
+      setTimeout(() => resolve({ ok: true, status: 200 }), globalThis[envKey].probe === "slow" ? globalThis[envKey].slowMs : 0),
     );
   });
 
