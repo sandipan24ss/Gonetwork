@@ -471,3 +471,56 @@ test("no gradient is flattened to a single colour", () => {
   }
   assert.deepEqual(offenders, [], "flat gradients (invisible shimmer): " + offenders.join(", "));
 });
+
+/* ---------- no data read may sit silent for ever ---------- */
+
+const pageModules = ["home.js", "group-buys.js", "messages.js", "dealer-page.js"];
+
+test("every page that reads the database sets a deadline on that read", () => {
+  const missing = pageModules.filter((f) => {
+    const src = readFileSync(join(root, "assets", f), "utf8");
+    return !/TIMEOUT_MS\s*=\s*\d{4,}/.test(src) && !/FEED_TIMEOUT_MS/.test(src);
+  });
+  assert.deepEqual(
+    missing,
+    [],
+    "a silent database would shimmer for ever in: " + missing.join(", "),
+  );
+});
+
+test("a failed read offers a way to try again rather than only a reload", () => {
+  const gb = readFileSync(join(root, "assets", "group-buys.js"), "utf8");
+  const msgs = readFileSync(join(root, "assets", "messages.js"), "utf8");
+  assert.match(gb, /data-action="retryList"/, "group buys must offer a retry");
+  assert.match(msgs, /data-action="retryInbox"/, "messages must offer a retry");
+});
+
+test("a page that recovers can dismiss the boot error card", () => {
+  const session = readFileSync(join(root, "assets", "session.js"), "utf8");
+  assert.match(session, /function clearError\(\)/, "session.js must expose clearError()");
+  assert.match(session, /clearError: clearError/, "clearError must be exported on GNSession");
+  assert.match(
+    session,
+    /markBoot\("ready", "auth"\);\s*\n\s*\/\*[\s\S]{0,120}?\*\/\s*\n\s*clearError\(\);|clearError\(\);/,
+    "a successful boot must retire a card raised during a slow start",
+  );
+});
+
+test("the feed and list listeners are restarted when nothing loaded", () => {
+  const home = readFileSync(join(root, "assets", "home.js"), "utf8");
+  const gb = readFileSync(join(root, "assets", "group-buys.js"), "utf8");
+  assert.match(home, /retryFeedIfHung/, "home must be able to re-ask after a failed first attempt");
+  assert.match(home, /addEventListener\("online"/, "home must wake up when the connection returns");
+  assert.match(gb, /retryListIfHung/, "group buys must be able to re-ask");
+});
+
+test("page JavaScript is never cached for longer than the page that imports it", () => {
+  const headers = readFileSync(join(root, "_headers"), "utf8");
+  const assetBlock = headers.slice(headers.indexOf("/assets/*"));
+  const caches = [...assetBlock.matchAll(/max-age=(\d+)/g)].map((m) => Number(m[1]));
+  assert.ok(caches.length > 0, "/assets/* must declare a Cache-Control");
+  assert.ok(
+    caches.every((n) => n === 0),
+    "/assets/* must revalidate (max-age=0): a day-old module can be out of step with its page",
+  );
+});
