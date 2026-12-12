@@ -1329,7 +1329,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .card .bar {
   height: 8px;
   overflow: hidden;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   background: var(--soft);
 }
 .card .bar i { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width .35s ease; }
