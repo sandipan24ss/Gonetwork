@@ -439,3 +439,35 @@ test("shared page chrome is defined once, in base.css", () => {
     }
   }
 });
+
+/* ---------- links and navigation must never fall back to browser defaults ---------- */
+
+test("base.css resets link colour and underline", () => {
+  const base = readFileSync(join(root, "assets", "base.css"), "utf8");
+  assert.match(base, /(^|\n)a \{[^}]*color: inherit;/, "links must inherit colour");
+  assert.match(
+    base,
+    /(^|\n)a \{[^}]*text-decoration: none;/,
+    "links must not underline by default",
+  );
+});
+
+test("the navigation is safe even if a page sheet has no link rule", () => {
+  const base = readFileSync(join(root, "assets", "base.css"), "utf8");
+  const nav = base.slice(base.indexOf(".nav-btn {"), base.indexOf(".nav-btn {") + 400);
+  assert.match(nav, /text-decoration: none/, ".nav-btn must set its own text-decoration");
+  assert.match(nav, /cursor: pointer/, ".nav-btn must look clickable");
+});
+
+test("no gradient is flattened to a single colour", () => {
+  const offenders = [];
+  for (const f of readdirSync(join(root, "assets")).filter((f) => f.endsWith(".css"))) {
+    const css = readFileSync(join(root, "assets", f), "utf8");
+    for (const m of css.matchAll(/linear-gradient\(([^)]*)\)/g)) {
+      const stops = m[1].match(/var\(--[a-z0-9-]+\)|#[0-9a-f]{3,8}/gi) || [];
+      if (stops.length > 1 && new Set(stops).size === 1)
+        offenders.push(`${f}: ${m[0].slice(0, 50)}`);
+    }
+  }
+  assert.deepEqual(offenders, [], "flat gradients (invisible shimmer): " + offenders.join(", "));
+});
