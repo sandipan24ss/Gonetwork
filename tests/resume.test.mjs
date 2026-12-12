@@ -10,28 +10,13 @@
 */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { withTimeout, resumePlan, RESUME } from "../assets/utils.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (f) => readFileSync(join(root, "assets", f), "utf8");
-
-/* firebase-database.rules.json belongs to the backend, which may or may not sit next to this
-   frontend copy (this file used to require `../backend` and threw ENOENT when the frontend was
-   checked out or extracted on its own). Same assertion, found in either layout: inside the
-   repository, or next to it. */
-function rulesFile() {
-  const candidates = [
-    join(root, "..", "backend", "firebase-database.rules.json"),
-    join(root, "backend", "firebase-database.rules.json"),
-  ];
-  for (const file of candidates) if (existsSync(file)) return file;
-  throw new Error(
-    "firebase-database.rules.json not found; looked in: " + candidates.join(", "),
-  );
-}
 
 /* ---------- withTimeout ---------- */
 
@@ -125,14 +110,16 @@ test("core.js probes the server over uncached HTTP, not Firebase's local read ca
   assert.doesNotMatch(core, /get\(query\(ref\(db, "posts"/, "SDK get() may fall back to local cache");
 });
 
-test("the probe target is readable by anyone, so a guest resume works too", () => {
-  /* `posts` is world-readable in firebase-database.rules.json (".read": true) and created is
-     indexed, so limitToLast(1) is the same cheap query the feed already makes. If that ever
-     changed, the probe would time out for guests and every resume would rebuild the socket. */
-  const rules = JSON.parse(readFileSync(rulesFile(), "utf8"));
-  assert.equal(rules.rules.posts[".read"], true, "the probe path must stay publicly readable");
+test("the resume probe targets only the public posts node", () => {
+  /* The database rules live in the separate backend repository. Their public-read requirement
+     is tested there; this frontend-side test protects the endpoint/path contract. */
+  const core = read("core.js");
+  assert.match(
+    core,
+    /firebaseConfig\.databaseURL\}\/posts\.json\?shallow=true/,
+    "guest resume recovery must use the publicly readable posts node",
+  );
 });
-
 test("hiddenFor uses the wall clock, so a sleeping device is counted", () => {
   const core = read("core.js");
   assert.match(core, /function nowMs\(\) \{\s*\n\s*return Date\.now\(\);/, "Date.now()");
