@@ -546,3 +546,105 @@ test("page JavaScript is never cached for longer than the page that imports it",
     "/assets/* must revalidate (max-age=0): a day-old module can be out of step with its page",
   );
 });
+
+/* ---------- pagination direction and the reconnect watchdog ---------- */
+
+test("the feed asks for the NEWEST page, never the oldest", () => {
+  const home = readFileSync(join(root, "assets", "home.js"), "utf8");
+  const gb = readFileSync(join(root, "assets", "group-buys.js"), "utf8");
+  for (const [name, src] of [
+    ["home.js", home],
+    ["group-buys.js", gb],
+  ]) {
+    assert.doesNotMatch(
+      src,
+      /orderByChild\("created"\),\s*limitToFirst/,
+      `${name}: orderByChild sorts ascending, so limitToFirst returns the OLDEST page`,
+    );
+    assert.match(src, /limitToLast\(size\)/, `${name}: the newest page must be limitToLast`);
+  }
+});
+
+test("the older-page query is endBefore + limitToLast and passes the compound key", () => {
+  const home = readFileSync(join(root, "assets", "home.js"), "utf8");
+  const gb = readFileSync(join(root, "assets", "group-buys.js"), "utf8");
+  for (const [name, src] of [
+    ["home.js", home],
+    ["group-buys.js", gb],
+  ]) {
+    assert.match(
+      src,
+      /endBefore\(boundary\.value,\s*boundary\.key\)/,
+      `${name}: the bound must carry value + compound key`,
+    );
+    assert.doesNotMatch(
+      src,
+      /endBefore\(boundary\.created,\s*boundary\.id\)/,
+      `${name}: a bare id drops rows sharing a millisecond`,
+    );
+  }
+});
+
+test("the cursor is dropped when the database returns a short page", () => {
+  const home = readFileSync(join(root, "assets", "home.js"), "utf8");
+  // the guard is now expressed through boundaryFor(merged, exhausted): a short page or an
+  // add-nothing page exhausts the feed and drops the cursor, so "Load more" disappears.
+  assert.match(
+    home,
+    /cursor = boundaryFor\(posts, older\.length < PAGE_SIZE \|\| added === 0\);/,
+    "home must stop paging at a short page",
+  );
+  assert.match(
+    home,
+    /cursor = boundaryFor\(posts, newest\.length < PAGE_SIZE && older\.length === 0\);/,
+    "a short first page must not open a cursor",
+  );
+  const gb = readFileSync(join(root, "assets", "group-buys.js"), "utf8");
+  assert.match(
+    gb,
+    /cursor = older\.length >= PAGE_SIZE && added > 0/,
+    "group buys must stop paging at a short page",
+  );
+});
+
+test("nothing promises a post count the database cannot know", () => {
+  const home = readFileSync(join(root, "assets", "home.js"), "utf8");
+  assert.doesNotMatch(
+    home,
+    /\$\{left\} left/,
+    "the number of posts left is unknown with database paging",
+  );
+});
+
+test("the connection watchdog survives a reconnect", () => {
+  const core = readFileSync(join(root, "assets", "core.js"), "utf8");
+  assert.match(
+    core,
+    /function watchConnectivity\(\)/,
+    "the .info/connected listener must be re-creatable",
+  );
+  assert.match(
+    core,
+    /goOnline\(db\);[\s\S]{0,400}watchConnectivity\(\);/,
+    "goOffline cancels every listen: put the watchdog back after goOnline",
+  );
+});
+
+test("the load-more guard lives in exactly one place", () => {
+  /* The shipped bug: loadMore() set `loadingOlder = true` and then called loadOlderPage(), whose
+     first line refuses the call when that flag is set. "Load more" fetched nothing, ever. */
+  const home = readFileSync(join(root, "assets", "home.js"), "utf8");
+  assert.doesNotMatch(
+    home,
+    /loadingOlder = true;\s*renderFeed\(\);\s*\/\/ shows[\s\S]{0,80}await loadOlderPage\(\)/,
+    "loadMore must not pre-set the flag that loadOlderPage checks",
+  );
+  const gb = readFileSync(join(root, "assets", "group-buys.js"), "utf8");
+  assert.doesNotMatch(
+    gb,
+    /loadingOlder = true;\s*render\(\);[\s\S]{0,80}await loadOlderGroups\(\)/,
+    "group buys must not pre-set the flag either",
+  );
+  assert.match(home, /async function loadMore\([\s\S]{0,1200}?if \(loadingOlder \|\| !cursor\) return;/);
+  assert.match(gb, /async function loadMore\([\s\S]{0,1200}?if \(!cursor \|\| loadingOlder\) return;/);
+});
