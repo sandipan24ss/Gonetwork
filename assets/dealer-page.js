@@ -62,7 +62,7 @@ const picker = createImagePicker({
 
 const PROFILE_TIMEOUT_MS = 8000;
 const STATUS_TRIES = 3; // the server can be asleep: try again before showing an error
-const STATUS_TIMEOUT_MS = 15000;
+const STATUS_TIMEOUT_MS = 9000; // a cold server answers in a few seconds; longer means try again
 const LISTINGS_TIMEOUT_MS = 12000; // a one-shot read with no answer is not "still loading"
 let listingsTimer = null;
 let listingsAnswered = false;
@@ -105,6 +105,8 @@ watchAuth(async (current) => {
   el.statusCard.style.display = "grid";
   /* Until the server answers, say so. The card used to show its default "Not applied" here, which
      looked like an answer and then sat there whenever the server was slow to wake up. */
+  /* Step 1 is always the status check, on its own. The application form and the dealer dashboard
+     stay hidden until the server has said which one this person should see. */
   if (!dealerKnown) renderStatusLoading();
   /* The profile only pre-fills a few boxes, so it must never hold the status check back. A one-shot
      Firebase read with no answer used to leave the page stuck here for ever. */
@@ -158,7 +160,7 @@ async function fetchDealer(mine) {
           el.statusText.textContent = "Checking your application…";
           el.statusNote.textContent = `The server is waking up. Trying again (${attempt + 1} of ${STATUS_TRIES})…`;
         }
-        await sleep(1200 * attempt);
+        await sleep(600 * attempt);
         if (mine !== statusSeq) return null;
       }
     }

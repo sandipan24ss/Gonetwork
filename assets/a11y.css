@@ -317,17 +317,38 @@ body:has(> .net-banner:not(:empty)) {
 /* product pictures in the feed */
 .post-images {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(140px, 44%), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin: var(--space-3) 0 2px;
 }
 .post-image {
+  position: relative;
   display: block;
   aspect-ratio: 4 / 3;
   border-radius: var(--radius-md);
   overflow: hidden;
-  background: var(--soft);
-  border: 1px solid var(--line);
+  /* a visible, gently pulsing tile while the picture travels: the frame is never invisible */
+  background: linear-gradient(100deg, #e4edf0 30%, #f1f6f7 50%, #e4edf0 70%) 0 0 / 200% 100%;
+  animation: post-image-wait 1.4s linear infinite;
+  border: 1px solid var(--line-strong);
+}
+@keyframes post-image-wait {
+  to {
+    background-position: -200% 0;
+  }
+}
+.post-image.loaded,
+.post-image.broken {
+  animation: none; /* the shimmer only runs while a picture is still travelling */
+}
+.post-image-more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(12, 26, 32, 0.5);
+  color: #fff;
+  font: 800 20px/1 Inter, system-ui, sans-serif;
 }
 .post-image img {
   width: 100%;
@@ -349,6 +370,7 @@ body:has(> .net-banner:not(:empty)) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .post-image,
   .post-image img {
     animation: none;
   }
