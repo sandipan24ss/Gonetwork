@@ -1090,7 +1090,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 }
 .post-meta { gap: 8px; margin-bottom: 11px; }
 .meta-text { color: var(--muted); font-size: var(--text-xs); letter-spacing: .075em; }
-.role-tag { border-radius: 999px; padding: 6px 11px; }
+.role-tag { border-radius: var(--radius-full); padding: 6px 11px; }
 .info-grid { gap: 10px; margin: 16px 0; }
 .info-box {
   border-radius: var(--radius-md);
@@ -1329,7 +1329,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .card .bar {
   height: 8px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--soft);
 }
 .card .bar i { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width .35s ease; }
