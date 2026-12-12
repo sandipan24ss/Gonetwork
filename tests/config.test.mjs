@@ -392,3 +392,50 @@ test("the brand gradients are not flattened into a single colour", () => {
     }
   }
 });
+
+/* ---------- CSS hygiene: the bugs this pass fixed stay fixed ---------- */
+
+test("no stylesheet declares a custom property in terms of itself", () => {
+  const offenders = [];
+  for (const f of readdirSync(join(root, "assets")).filter((f) => f.endsWith(".css"))) {
+    const css = readFileSync(join(root, "assets", f), "utf8");
+    for (const m of css.matchAll(/(#[^{}]*?)?(--[a-z0-9-]+)\s*:\s*([^;}]+)/g)) {
+      const [, , name, value] = m;
+      // a property cannot reference itself: the browser drops the declaration
+      if (new RegExp("var\\(\\s*" + name + "\\s*[,)]").test(value)) {
+        offenders.push(`${f}: ${name}`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, [], "self-referencing variables: " + offenders.join(", "));
+});
+
+test("the app uses one typeface family (no Arial/Helvetica in page styles)", () => {
+  const offenders = [];
+  for (const f of readdirSync(join(root, "assets")).filter((f) => f.endsWith(".css"))) {
+    const css = readFileSync(join(root, "assets", f), "utf8");
+    if (/font-family:\s*(Arial|Helvetica)(?![\w-])/i.test(css)) offenders.push(f);
+  }
+  assert.deepEqual(offenders, [], "stray font stacks: " + offenders.join(", "));
+});
+
+test("every page shell has a reading width, so nothing stretches on a desktop", () => {
+  const base = readFileSync(join(root, "assets", "base.css"), "utf8");
+  assert.match(base, /max-width:\s*680px/, "the feed must have a max width");
+  assert.match(base, /min-width:\s*768px/, "there must be a desktop breakpoint");
+});
+
+test("shared page chrome is defined once, in base.css", () => {
+  const pageSheets = ["home.css", "messages.css", "group-buys.css"];
+  for (const selector of [".nav-btn", ".nav-icon", ".create-circle", ".toast.show"]) {
+    const base = readFileSync(join(root, "assets", "base.css"), "utf8");
+    assert.ok(base.includes(selector + " {"), `${selector} must live in base.css`);
+    for (const sheet of pageSheets) {
+      const css = readFileSync(join(root, "assets", sheet), "utf8");
+      assert.ok(
+        !new RegExp("(^|\\})\\s*" + selector.replace(".", "\\.") + "\\s*\\{").test(css),
+        `${selector} is duplicated in ${sheet}`,
+      );
+    }
+  }
+});
